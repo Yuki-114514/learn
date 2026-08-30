@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "path": ".agents/skills",
+      "include_only": [
+        "learn",
+        "learn-workspace",
+        "course-onboarding",
+        "goal-map",
+        "visual-teaching",
+        "engineering-bridge",
+        "project-gate",
+        "review-queue",
+        "session-close"
+      ]
+    }
+  ]
+}

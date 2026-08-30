@@ -1,0 +1,17 @@
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Course repositories keep their own Git history
+algorithms/algs4/
+cs144/minnow/
+
+# Common generated build state
+**/build/
+**/.gradle/
+
+# Compiled Java classes
+**/*.class
+
+# Obsidian local workspace state
+.obsidian/
