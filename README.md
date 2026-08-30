@@ -1,61 +1,142 @@
-# learn
+# learn — 证据式 AI 学习协议
 
-给自己搭的长期学习系统。
+一套让 Codex、Claude Code 等 AI coding agent 按可审计规则辅助长期学习的项目协议。它规定课程怎样接入、学习状态怎样恢复、掌握程度凭什么改变、复习何时执行，以及什么时候才允许开始项目或宣布完成。
 
-这个仓库放的不是笔记，是**制度**——一套让 AI coding agent（Claude Code / Codex）按规矩带我学习的运行协议：课程怎么接入、掌握程度凭什么判定、什么时候该复习、什么时候允许开始课程项目。
+> **这是公开的制度与模板仓库，不是完整的个人学习实例。** 仓库不包含个人 `MEMORY.md`、学习日志、课程源码、受保护作业或平台凭证。克隆后必须先建立自己的私有状态层，不能直接假设协议已经可以完整运行。
 
-核心的一条：**用可核查的证据判断掌握程度**。每条记录都标明学习者是无提示独立产出，还是在重度支架下答出来的；「看完了」「讲过了」「感觉懂了」都不能单独触发晋级。
+## 它要解决的问题
 
-## 为什么要做成协议
+AI 教学很容易把“对话顺畅”误判成“学习者已经会了”：学习者答不上来，agent 立即给出答案，随后又把刚教过的内容记成掌握。长课程还会遇到状态丢失、复习遗漏、课程顺序被重排和项目过早启动。
 
-一个人学一门长课，最容易出问题的不是听不懂，是自欺：讲解听着顺就以为会了，隔两周全忘，翻回去发现从没独立做出过一道题。让 agent 来教也一样——它天然倾向于把你哄高兴，你答不上来它就给答案，然后皆大欢喜地记一笔「已掌握」。
+本协议用四类约束处理这些问题：
 
-所以这套东西的重点全在约束上：
+1. **课程约束**：官方顺序、目标和项目要求进入课程契约，agent 不得擅自删改；
+2. **证据约束**：掌握必须来自学习者独立输出，而不是阅读、讲解或自我感觉；
+3. **状态约束**：进度、误区、复习项和下一步写入项目文件，不依赖模型记忆；
+4. **门控约束**：项目开始、模块完成和课程完成都必须逐项通过可复查验收。
 
-- **课程原貌不可篡改**：官方大纲的顺序不许擅自删改、合并、重排。缺先修就插一段标为 `bridge` 的补充，补完必须回到原节点。
-- **答案一旦被 agent 说出口，这道题就作废**：记为 `taught-not-verified`，之后要用一道非同构的新题重测，不能把刚给过的答案换个说法再问一遍。
-- **掌握等级可以降**：新证据暴露缺口就降级。降级是诊断，不是惩罚。
-- **状态写在文件里**，不依赖模型记忆——跨会话、跨工具（Claude Code 和 Codex 读同一份制度）都接得上。
+## 适合谁
 
-## 目录结构
+这个仓库适合：
+
+- 希望用 AI agent 长期学习课程，而不是进行一次性问答的人；
+- 需要跨会话、跨 Codex/Claude Code 恢复精确学习状态的人；
+- 希望区分“被教过”“当场会做”“能迁移”和“延迟后仍掌握”的人；
+- 愿意把课程契约、学习日志和复习队列保存在本地文件中的人。
+
+如果你只需要简单笔记目录、闪卡集合或让 agent 自由安排学习顺序，这套协议可能过重。
+
+## 不能妥协的规则
+
+- 官方课程顺序不可被悄悄删除、合并或重排；
+- 发现先修缺口时可以插入标为 `bridge` 的短补充，结束后必须回到原课程节点；
+- agent 一旦说出答案，当题记为 `taught-not-verified`，不能靠立即复述晋级；
+- 后续重测必须更换非同构表面，并控制提示程度；
+- 新证据暴露缺口时允许降低掌握等级；
+- 每次晋级都要记录日期、任务、提示程度和证据位置；
+- 开始课程项目或判定完成前，先逐项判分，再进入补教；
+- 静态文件、脚本退出 0、代理演示和学习者掌握属于不同证据层，不能互相替代。
+
+## 仓库包含什么
 
 ```text
-AGENTS.md                        # 系统制度：会话启动协议、五层学习系统、掌握等级、并行课程规则
-CLAUDE.md                        # → AGENTS.md 的符号链接，两个工具读同一份，不维护两份副本
+AGENTS.md                         # 每次会话都生效的制度与 skill 路由
+CLAUDE.md                         # 指向 AGENTS.md 的符号链接
 curriculum/
-├── registry.md                  # 课程注册表：只负责发现课程，不复制大纲
-├── <course-id>/COURSE.md        # 单门课程的课程契约：来源核验、有序大纲、验收标准
-└── templates/COURSE.md          # 新课程模板
-.claude/skills/<module>/SKILL.md # 按触发条件加载的协议模块
-.agents/skills/                  # 同一批模块在 Codex 侧的入口（符号链接，同一份文件）
-scripts/                         # 覆盖清单构建、门控证据校验等工具
+├── registry.md                   # 课程注册表
+├── <course-id>/COURSE.md         # 单门课程契约
+├── <course-id>/coverage/         # 课程覆盖与来源审计结构
+└── templates/COURSE.md           # 新课程契约模板
+.claude/skills/                   # 条件触发的协议模块
+.agents/skills/                   # Codex 侧 skill 入口
+scripts/                          # 门控校验、覆盖构建和 Linux 测试辅助工具
 ```
 
-**这个仓库里没有个人学习数据。** 进度索引（`MEMORY.md`）、逐次会话的证据日志（`learning-log/`）、以及课程本身的材料和代码都留在本地，不公开。所以 `curriculum/registry.md` 和各课程契约里写的本地材料路径（`algorithms/`、`cs144/`、`notes/`）在这个仓库里并不存在，制度和契约本身是完整的。
+仓库附带课程契约与制度示例，包括 Stanford CS144、Princeton Algorithms，以及标明为非官方课程的工程能力和工具轨道。它们用于展示协议结构，不等于当前使用者已经拥有课程材料或达到相应进度。
 
-## 制度是怎么组织的
+## 仓库刻意不包含什么
 
-`AGENTS.md` 只保留每次会话都必须生效的条文，剩下的低频条文迁进 skill，按触发条件加载——这样单次会话不用把整套制度塞进上下文。路由表在 `AGENTS.md` §2.1，命中即为硬性加载要求：
-
-| 触发条件 | 加载 |
+| 私有内容 | 为什么不公开 |
 |---|---|
-| 接入新课程 / 对账官方条目 / 判定完成 | `course-onboarding` |
-| 进入课程、模块或阶段 | `goal-map` |
-| 判断要不要出图、出哪种图 | `visual-teaching` |
-| 本次会话要读或改真实代码 | `engineering-bridge` |
-| 执行项目门控或掌握硬验收 | `project-gate` |
-| 挑选、执行或重排复习 | `review-queue` |
-| 会话结束、证据落盘 | `session-close` |
-| 任何可能改变掌握等级或写入学习状态的教学 | `learn-workspace` |
-| 实际讲解课程内容 | `learn` |
+| `MEMORY.md` | 包含当前焦点、误区、复习队列和能力判断 |
+| `learning-log/` | 包含逐次会话、提示程度和个人学习证据 |
+| `algorithms/`、`cs144/` 等课程源码 | 可能含个人实现或受课程规则约束的内容 |
+| `notes/` | 个人笔记和本地知识库 |
+| 平台凭证与课程材料 | 涉及安全、版权和课程政策 |
 
-`learn` 是通用的诊断式教学 skill（管怎么教）；`learn-workspace` 是这个仓库的证据纪律（管什么算数、什么时候可以晋级）。教学会话两个一起加载，前者不承担后者的职责。
+因此，课程契约中出现的 `algorithms/`、`cs144/`、`notes/` 等路径是本地实例映射，不是本公开仓库承诺提供的目录。
+
+## 建立自己的私有实例
+
+### 1. 克隆并验证工具
+
+```bash
+git clone https://github.com/Yuki-114514/learn.git
+cd learn
+python3 scripts/validate_gate_evidence.py --self-test
+```
+
+自测通过只说明门控校验器结构可运行，不说明课程实例已经配置完成。
+
+### 2. 建立私有状态层
+
+至少创建：
+
+```text
+MEMORY.md
+learning-log/
+```
+
+`MEMORY.md` 应记录当前焦点、各课程角色与状态、下一步、Review Queue 和项目门控；`learning-log/` 保存详细证据。将它们保持私有，不要直接提交回公开模板仓库。
+
+### 3. 接入课程
+
+1. 从 `curriculum/templates/COURSE.md` 复制到 `curriculum/<course-id>/COURSE.md`；
+2. 使用稳定的短横线 `course-id`，课程改名时不要随意更换 ID；
+3. 核验官方名称、来源、版本或学期；
+4. 固化有序大纲、作业和项目节点；
+5. 建立可与官方条目对账的覆盖清单；
+6. 把本地课程材料映射到实际路径；
+7. 为每个核心节点定义可观察的验收方式；
+8. 在 `curriculum/registry.md` 登记，全部满足后再从 `onboarding` 转为 `ready`。
+
+课程契约只保存课程本身的稳定事实，不保存个人当前进度。
+
+### 4. 运行一次真实会话
+
+让 agent 完整读取 `AGENTS.md`，再按启动协议恢复私有 `MEMORY.md`、焦点课程契约、覆盖文件和全部到期复习项。实际讲解课程内容时加载 `learn`；任何可能改变掌握等级、执行门控或写入状态的教学，同时加载 `learn-workspace`。
+
+第一次真实会话应检查：
+
+- 课程与私有路径是否能被找到；
+- 路由表要求的 skill 是否实际加载；
+- Review Queue 是否按全局优先级执行；
+- 会话结束后证据是否写回正确文件；
+- 未提供给学习者的答案是否被错误记为独立产出。
+
+## 一次会话的运行链
+
+```text
+AGENTS.md 制度
+      ↓
+私有 MEMORY.md 全局状态与 Review Queue
+      ↓
+焦点课程 COURSE.md 与覆盖文件
+      ↓
+到期复习或课程 next action
+      ↓
+学习者独立输出、代码或迁移任务
+      ↓
+按提示程度与证据判定
+      ↓
+更新 MEMORY、coverage 和 learning-log
+```
+
+每次会话只有一个焦点课程，但可以维护一门 `primary` 和一门 `secondary`。独立工程或工具轨道不自动占用课程的新内容配额，其启动和证据规则由各自契约定义。
 
 ## 掌握等级
 
-所有课程共用一套等级。具体课程可以在自己的契约里提高验收要求，但不能降低等级含义。
-
-| 等级 | 名称 | 最低证据 |
+| 等级 | 名称 | 最低含义 |
 |---|---|---|
 | M0 | 未评估 | 没有可靠证据 |
 | M1 | 已接触 | 能识别主题和基本术语 |
@@ -65,50 +146,67 @@ scripts/                         # 覆盖清单构建、门控证据校验等工
 | M5 | 能综合 | 能在项目、设计或综合任务中使用 |
 | M6 | 延迟掌握 | 间隔复测后仍达到课程目标 |
 
-晋级必须记录日期、任务、提示程度和证据位置。
+课程契约可以提高某一级的验收要求，但不能降低通用等级含义。等级摘要不是证据本身，必须能够追溯到学习者输出、测试、日志或其他可复查记录。
 
-## 硬门控
+## Skill 路由
 
-开始课程项目、判定模块完成、判定课程完成，走的是硬门控：把门控展开成明确的验收条目，一次问一条，**先判分再教学**，全部条目独立通过并另做一次整合迁移题，才能记 `pass`。判定要落成一份 JSON 记录，schema 和完整流程见 `.claude/skills/learn-workspace/references/gate-evidence.md`。
+`AGENTS.md` 只保留每次会话都必须生效的规则，低频制度按条件加载：
 
-校验这份记录：
+| 发生的任务 | 必须加载 |
+|---|---|
+| 接入新课程、对账官方条目、判定模块或课程完成 | `course-onboarding` |
+| 进入课程、模块、阶段或 concept weave 边界 | `goal-map` |
+| 判断是否需要视觉材料以及使用哪种视觉 | `visual-teaching` |
+| 学习者需要读取或修改真实代码 | `engineering-bridge` |
+| 执行项目门控或掌握硬验收 | `project-gate` |
+| 挑选、执行或重排复习 | `review-queue` |
+| 会话结束并落盘证据 | `session-close` |
+| 改变掌握等级、执行门控或写入学习状态 | `learn-workspace` |
+| 实际讲解课程内容 | `learn` |
+
+路由命中是硬性要求。skill 文件存在或符号链接有效只属于结构证据，还需要在真实会话中确认它确实被加载并改变了行为。
+
+## 硬门控记录
+
+开始课程项目、判定模块完成或判定课程完成时，把门控拆成明确条目，一次只判一条。全部条目独立通过后，还要完成整合迁移任务，才能记录 `pass`。
+
+门控记录的 schema 和流程位于 `.claude/skills/learn-workspace/references/gate-evidence.md`。运行：
 
 ```bash
-python3 scripts/validate_gate_evidence.py <record.json>   # 输出 verdict 和 blockers
 python3 scripts/validate_gate_evidence.py --self-test
+python3 scripts/validate_gate_evidence.py <record.json>
 ```
 
-退出码：`0` 通过，`2` 需要重测，`1` 记录本身有问题。
-
-## 课程
-
-| Course ID | 课程 | 角色 / 状态 |
-|---|---|---|
-| `algorithms-princeton` | Princeton Algorithms, Part I & II | active |
-| `stanford-cs144` | Stanford CS 144: Introduction to Computer Networking | active |
-| `engineering-workflow` | 工程能力轨道（项目自定义，非官方课程） | independent，ready |
-| `obsidian` | 笔记工作流（项目自定义工具轨道，非官方课程） | tooling，ready |
-
-同一时刻最多一门 `primary` 加一门 `secondary`，独立轨道不占新内容配额。项目自定义的轨道在契约里明确标注了「非官方课程」，不会被当成 Stanford / Princeton 的东西。
-
-## 接入一门新课程
-
-1. 从 `curriculum/templates/COURSE.md` 复制出 `curriculum/<course-id>/COURSE.md`，ID 用稳定的短横线命名，之后改课名也不改 ID。
-2. 按 `course-onboarding` 的最低标准填：核验官方名称与来源、记录版本/学期、固化有序大纲、建立可对账的覆盖清单、记录作业与项目节点、映射本地材料、给每个核心节点写验收方式、定义课程完成标准。
-3. 在 `curriculum/registry.md` 登记，八条全部满足后才能从 `onboarding` 转 `ready`。
-
-课程契约只存课程本身的稳定事实，不存个人进度。
-
-## 脚本
-
-| 脚本 | 作用 |
+| 退出码 | 含义 |
 |---|---|
-| `scripts/validate_gate_evidence.py` | 校验门控证据记录 |
-| `scripts/build-algorithms-coverage.mjs` | 从抓取的官方材料生成 Algorithms 的覆盖清单和 `AUDIT.json` |
-| `scripts/refresh-algorithms-coverage.sh` | 重抓 Coursera / Princeton 官方页面与讲义 PDF，重建覆盖清单并断言审计通过（需要 `pdftotext`） |
-| `scripts/cs144-linux` | 在 Linux 虚拟机里跑 CS144 的构建与测试（需要 OrbStack） |
+| `0` | 记录通过结构与规则校验 |
+| `2` | 证据不足，需要重测 |
+| `1` | 记录本身有问题 |
 
-## 说明
+校验器不能替代语义审查：引用文件存在不证明学习者真的独立完成，合法 JSON 也不证明题目覆盖了课程目标。
 
-- 这里不放受课程规则保护的作业解答，也不放平台密钥或个人身份信息。
-- `.agents/skills/learn/SKILL.md` 是 Anthropic 的 `learn` skill，随仓库带一份是为了让 Codex 侧也能加载同一版本。
+## 辅助脚本
+
+| 脚本 | 用途 | 主要前置条件 |
+|---|---|---|
+| `scripts/validate_gate_evidence.py` | 校验门控证据记录 | Python 3 |
+| `scripts/build-algorithms-coverage.mjs` | 从本地材料生成 Algorithms 覆盖清单和 `AUDIT.json` | Node.js 与对应输入材料 |
+| `scripts/refresh-algorithms-coverage.sh` | 重新获取官方资料、重建覆盖并执行审计 | 网络、shell、`pdftotext` |
+| `scripts/cs144-linux` | 在 Linux 环境构建和测试 CS144 | OrbStack 与已配置虚拟机 |
+
+脚本的网络、课程材料和本机环境依赖可能变化。使用前打开脚本确认参数，并将“静态存在”“命令运行”“课程测试通过”和“学习者掌握”作为不同结论报告。
+
+## 安全与课程边界
+
+- 不提交密码、API key、Cookie、访问令牌或平台账号；
+- 不公开个人身份信息和未脱敏学习日志；
+- 不发布受课程规则保护的作业答案；
+- 不把课程材料或第三方 skill 的存在误写成拥有再分发权；
+- 历史证据通过追加更正保留，不为美化状态删除失败记录；
+- 报告问题时提供最小可复现文件路径和验证结果，不附带个人学习数据。
+
+## 支持与许可
+
+制度、脚本或文档存在可复现问题时，请通过本仓库的 GitHub Issues 报告。说明使用的文件版本、触发路径、预期行为、实际行为和证据层；不要上传私有 `MEMORY.md` 或 `learning-log/`。
+
+仓库目前没有根 `LICENSE` 文件。当前内容可以公开阅读，但尚未授予通用的复制、修改或再分发许可；如需复用，先联系维护者或等待仓库提供明确许可证。第三方课程、资料和 skill 仍受各自条款约束。
