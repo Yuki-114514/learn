@@ -25,5 +25,6 @@ python3 scripts/learning_state.py init
 | 系统维护、审计、修改规则或脚本 | `system/PROTOCOL.md` |
 | 接入新课程、阶段考核、课程项目启动 | `system/PROTOCOL.md` |
 | 管理课程本地资料、平台同步与作业截止 | `scripts/materials.py` 与 `docs/ADAPTER-GUIDE.md`（规则见 `system/PROTOCOL.md` §12） |
+| 看一下手写（可选，仅 macOS） | `tools/ipad-handwriting/read-current.py`（规则见 `system/PROTOCOL.md` §11） |
 | Obsidian 工具轨道短会话 | `system/PROTOCOL.md` §3 的简化启动例外 |
 | 学习者要看进度或做复盘 | `MEMORY.md`，需要细节时再读 `system/PROTOCOL.md` |

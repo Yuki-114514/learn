@@ -112,6 +112,8 @@ curriculum/
 ├── README.md                     # 模板：课程目录与模板/示例边界说明
 ├── templates/                    # 模板：registry.md 与 COURSE.md 起点模板
 └── examples/                     # 模板：4 份脱敏只读示例（不直接在此记录进度）
+tools/
+└── ipad-handwriting/             # 模板（可选，仅 macOS 14+）：USB iPad 手写实时共享与按需读图
 docs/                             # 模板：QUICKSTART.md、UPGRADE.md、ADAPTER-GUIDE.md、FAQ.md
 ```
 

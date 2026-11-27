@@ -68,7 +68,7 @@ python3 scripts/materials.py check
 
 ## Template vs. Instance Isolation
 
-- **Template-owned** (updated via `git merge upstream/main`): `AGENTS.md`, `CLAUDE.md`, `system/`, `.claude/skills/`, `.agents/skills/`, `.github/`, `scripts/`, `state/README.md`, `curriculum/templates/`, `curriculum/examples/`, `docs/`, `CONTRIBUTING.md`, `README*.md`, `.gitignore`.
+- **Template-owned** (updated via `git merge upstream/main`): `AGENTS.md`, `CLAUDE.md`, `system/`, `.claude/skills/`, `.agents/skills/`, `.github/`, `scripts/`, `tools/ipad-handwriting/` (optional, macOS 14+ USB iPad handwriting bridge), `state/README.md`, `curriculum/templates/`, `curriculum/examples/`, `docs/`, `CONTRIBUTING.md`, `README*.md`, `.gitignore`.
 - **Instance-owned** (tracked only in your private repo, never in the public template): `MEMORY.md`, `config/` (`preferences.md`, `platform.json`, `deadlines.manual.json`, `adapters/` — never store tokens/cookies/passwords), `state/{current.json,reviews.json,*.jsonl,progress/,details/}`, `curriculum/registry.md`, `curriculum/<your-course>/`, `learning-log/`, `notes/`.
 - **Git-ignored local artifacts**: `materials/`, `output/`, `tmp/`, `*.pdf`, `*.ppt*`, `*.doc*`, `.privacy-patterns.local`.
 
