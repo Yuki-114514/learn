@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开场面板</title>
+<style>
+  :root {
+    --lp-surface-1: var(--surface-1, #f5f5f7);
+    --lp-surface-2: var(--surface-2, #ffffff);
+    --lp-text-primary: var(--text-primary, #1f2328);
+    --lp-text-secondary: var(--text-secondary, #59636e);
+    --lp-text-muted: var(--text-muted, #6e7781);
+    --lp-bg-accent: var(--bg-accent, #ddf4ff);
+    --lp-text-accent: var(--text-accent, #0969da);
+    --lp-border: var(--border, #d0d7de);
+    --lp-border-accent: var(--border-accent, #0969da);
+    --lp-radius: var(--radius, 8px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --lp-surface-1: var(--surface-1, #21262d);
+      --lp-surface-2: var(--surface-2, #161b22);
+      --lp-text-primary: var(--text-primary, #e6edf3);
+      --lp-text-secondary: var(--text-secondary, #9198a1);
+      --lp-text-muted: var(--text-muted, #7d8590);
+      --lp-bg-accent: var(--bg-accent, #1f334d);
+      --lp-text-accent: var(--text-accent, #58a6ff);
+      --lp-border: var(--border, #30363d);
+      --lp-border-accent: var(--border-accent, #58a6ff);
+    }
+  }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--lp-text-primary); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  button {
+    cursor: pointer; border: 1px solid var(--lp-border); background: var(--lp-surface-2);
+    color: var(--lp-text-primary); border-radius: var(--lp-radius); padding: 6px 10px; font: inherit;
+  }
+  button:hover { border-color: var(--lp-border-accent); }
+</style>
+</head>
+<body>
+<h2 class="sr-only">开场面板：近期截止、四个注意力档位及其约定、各档建议任务</h2>
+<div id="start-panel" style="padding:0.5rem 0;font-size:14px;line-height:1.6"></div>
+<script>
+// Filled by the tutor or `learning_state.py panel`: replace the null below with `panel` output plus
+// "tasks": {"light": [...], "standard": [...], "deep": [...], "delegate": [...]} and "default_tier".
+// Tier wording mirrors system/PROTOCOL.md §5.3; change both together.
+const DATA = /*DATA*/null;
+const TIERS = {
+  light: {name: "轻", cost: "低注意力", does: "回放已学动画、事实类快问、预览下一段地图、杂事",
+          yields: "答对照常记录，答错不记失败", skips: "推导类新内容、计分作业的作答"},
+  standard: {name: "常", cost: "中等注意力", does: "开场做上一场留下的综合题；首讲加讲后应用；作业你自己做，我只说有几处错",
+             yields: "已教记录与开场题结果", skips: "限时模拟、长推导链"},
+  deep: {name: "深", cost: "高注意力", does: "冷测、自己推导、限时模拟、迁移题",
+         yields: "唯一能验证掌握、关闭复习项的档", skips: "赶进度式首讲"},
+  delegate: {name: "托管", cost: "不占注意力", does: "我独自准备：出卷、整理资料、排版、记账",
+             yields: "一张需要你看的清单", skips: "任何学习记录"}
+};
+const root = document.getElementById("start-panel");
+
+function el(tag, style, text) {
+  const node = document.createElement(tag);
+  if (style) node.style.cssText = style;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function stamp(iso) {
+  return iso ? iso.slice(5, 10) + " " + iso.slice(11, 16) : "";
+}
+
+function send(text) {
+  const preview = document.getElementById("sp-preview");
+  if (typeof sendPrompt === "function") {
+    sendPrompt(text);
+    preview.textContent = text;
+    return;
+  }
+  preview.textContent = text;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(text).then(function () {
+      preview.textContent = text + "（已复制，直接粘贴发送）";
+    }).catch(function () {});
+  }
+}
+
+function deadlines(d) {
+  if (!d || d.configured === false) return;
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 8px", "近期截止"));
+  if (!d.available) {
+    root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 1.25rem",
+      "截止数据暂不可用（" + (d.reason || "读取失败") + "）。"));
+    return;
+  }
+  const grid = el("div", "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px");
+  (d.upcoming || []).slice(0, 3).forEach(function (a) {
+    const card = el("div", "background:var(--lp-surface-1);border-radius:var(--lp-radius);padding:10px 14px");
+    card.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary)", a.course + " · " + a.name));
+    card.appendChild(el("div", "font-size:16px;font-weight:500", stamp(a.due_at)));
+    grid.appendChild(card);
+  });
+  if (!(d.upcoming || []).length) grid.appendChild(el("div", "color:var(--lp-text-secondary)", "两周内没有待交截止。"));
+  root.appendChild(grid);
+  const notes = [];
+  if ((d.upcoming || []).length > 3) notes.push("两周内还有 " + (d.upcoming.length - 3) + " 项");
+  if (d.overdue) notes.push(d.overdue + " 项已过截止、仍显示未交");
+  if ((d.failed_courses || []).length) notes.push("查询失败：" + d.failed_courses.join("、"));
+  const prefix = d.source ? "来源 " + d.source + " · " : "";
+  notes.push(prefix + "更新于 " + stamp(d.checked_at) + "，纸质或线下提交请以实际为准");
+  root.appendChild(el("div", "font-size:12px;color:var(--lp-text-muted);margin:6px 0 1.25rem", notes.join("；")));
+}
+
+function ready(p) {
+  const ids = Object.keys(p || {});
+  if (!ids.length) return;
+  const parts = ids.map(function (id) {
+    const bits = [];
+    if (p[id].opening) bits.push("开场题 " + stamp(p[id].opening));
+    if (p[id].pack) bits.push("备课包 " + stamp(p[id].pack));
+    return id + "：" + bits.join("，");
+  });
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 1.25rem", "已备好 · " + parts.join("；")));
+}
+
+function due(d) {
+  const ids = Object.keys(d || {});
+  if (!ids.length) return;
+  const parts = ids.map(function (id) { return id + " " + d[id]; });
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 1.25rem", "到期复习（各在本课场次里做）· " + parts.join("；")));
+}
+
+function tierCard(card, key) {
+  const tier = TIERS[key];
+  card.textContent = "";
+  const head = el("div", "display:flex;align-items:baseline;gap:10px;margin:0 0 10px");
+  head.appendChild(el("span", "font-size:16px;font-weight:500", tier.name));
+  head.appendChild(el("span", "font-size:12px;padding:3px 10px;border-radius:var(--lp-radius);background:var(--lp-bg-accent);color:var(--lp-text-accent)", tier.cost));
+  card.appendChild(head);
+  const rows = el("div", "display:grid;grid-template-columns:64px minmax(0,1fr);row-gap:6px");
+  [["做什么", tier.does], ["能产出", tier.yields], ["不做", tier.skips]].forEach(function (pair) {
+    rows.appendChild(el("div", "color:var(--lp-text-secondary)", pair[0]));
+    rows.appendChild(el("div", "", pair[1]));
+  });
+  card.appendChild(rows);
+  const list = el("div", "border-top:0.5px solid var(--lp-border);margin:12px 0 0;padding:12px 0 0;display:flex;flex-direction:column;gap:6px");
+  list.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary)", "这一档的建议"));
+  const tasks = ((DATA.tasks || {})[key]) || [];
+  if (!tasks.length) list.appendChild(el("div", "color:var(--lp-text-secondary)", "暂无建议，直接说想做什么。"));
+  tasks.forEach(function (task) {
+    const row = el("div", "display:flex;align-items:center;justify-content:space-between;gap:12px");
+    row.appendChild(el("span", "", task));
+    const go = el("button", "flex:none;font-size:13px", "开始 ↗");
+    go.onclick = function () { send("用「" + tier.name + "」档开始：" + task); };
+    row.appendChild(go);
+    list.appendChild(row);
+  });
+  card.appendChild(list);
+}
+
+function tiers() {
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 8px", "现在能投入多少注意力"));
+  const bar = el("div", "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px");
+  const card = el("div", "background:var(--lp-surface-2);border:0.5px solid var(--lp-border);border-radius:12px;padding:1rem 1.25rem");
+  const buttons = {};
+  Object.keys(TIERS).forEach(function (key) {
+    const button = el("button", "", TIERS[key].name);
+    button.onclick = function () { pick(key); };
+    buttons[key] = button;
+    bar.appendChild(button);
+  });
+  function pick(key) {
+    Object.keys(buttons).forEach(function (k) { buttons[k].style.border = k === key ? "2px solid var(--lp-border-accent)" : ""; });
+    tierCard(card, key);
+  }
+  root.appendChild(bar);
+  root.appendChild(card);
+  pick(TIERS[DATA.default_tier] ? DATA.default_tier : "standard");
+}
+
+function footer() {
+  const grid = el("div", "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:1.25rem 0 0");
+  const q = DATA.queue || {}, items = DATA.items || {}, week = DATA.week_minutes_by_tier || {};
+  const spent = Object.keys(week).map(function (k) { return (TIERS[k] ? TIERS[k].name : k) + " " + week[k] + " 分"; });
+  [["复习队列", "开放 " + q.open + " · 逾期 " + q.overdue + (q.frozen ? " · 冻结 " + q.frozen : "")],
+   ["知识点", "已教 " + items.taught + " · 已验证 " + items.verified],
+   ["本周各档用时", spent.length ? spent.join(" · ") : "尚未记录"]].forEach(function (pair) {
+    const box = el("div", "background:var(--lp-surface-1);border-radius:var(--lp-radius);padding:10px 14px");
+    box.appendChild(el("div", "font-size:12px;color:var(--lp-text-secondary)", pair[0]));
+    box.appendChild(el("div", "font-size:15px;font-weight:500", pair[1]));
+    grid.appendChild(box);
+  });
+  root.appendChild(grid);
+  const hint = typeof sendPrompt === "function" ? "点“开始”会把选择发到对话里：" : "点“开始”会生成并复制选择文本：";
+  const preview = el("div", "margin:1rem 0 0;font-size:13px;color:var(--lp-text-secondary)", hint);
+  preview.appendChild(el("span", "color:var(--lp-text-primary)", ""));
+  preview.lastChild.id = "sp-preview";
+  root.appendChild(preview);
+}
+
+if (!DATA) {
+  root.appendChild(el("div", "color:var(--lp-text-secondary)", "面板数据未填入：把 panel 命令的输出替换到 DATA。"));
+} else {
+  deadlines(DATA.deadlines);
+  ready(DATA.prepared);
+  due(DATA.due_by_course);
+  tiers();
+  footer();
+}
+</script>
+</body>
+</html>

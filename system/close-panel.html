@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收尾面板</title>
+<style>
+  :root {
+    --lp-surface-1: var(--surface-1, #f5f5f7);
+    --lp-surface-2: var(--surface-2, #ffffff);
+    --lp-text-primary: var(--text-primary, #1f2328);
+    --lp-text-secondary: var(--text-secondary, #59636e);
+    --lp-text-muted: var(--text-muted, #6e7781);
+    --lp-border: var(--border, #d0d7de);
+    --lp-border-accent: var(--border-accent, #0969da);
+    --lp-radius: var(--radius, 8px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --lp-surface-1: var(--surface-1, #21262d);
+      --lp-surface-2: var(--surface-2, #161b22);
+      --lp-text-primary: var(--text-primary, #e6edf3);
+      --lp-text-secondary: var(--text-secondary, #9198a1);
+      --lp-text-muted: var(--text-muted, #7d8590);
+      --lp-border: var(--border, #30363d);
+      --lp-border-accent: var(--border-accent, #58a6ff);
+    }
+  }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--lp-text-primary); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  button {
+    cursor: pointer; border: 1px solid var(--lp-border); background: var(--lp-surface-2);
+    color: var(--lp-text-primary); border-radius: var(--lp-radius); padding: 6px 10px; font: inherit;
+  }
+  button:hover { border-color: var(--lp-border-accent); }
+</style>
+</head>
+<body>
+<h2 class="sr-only">收尾面板：勾选下次确定要做的事，教师提前备课</h2>
+<div id="close-panel" style="padding:0.5rem 0;font-size:14px;line-height:1.6"></div>
+<script>
+// Filled by the tutor or `learning_state.py panel`: replace the null below with `panel` output plus
+// "candidates": [{"course": "显示名", "course_id": "...", "label": "要做的事", "kind": "lecture|homework|review|mock"}].
+// Rules live in system/PROTOCOL.md §5.3 and the session-close skill (备课包); change them together.
+const DATA = /*DATA*/null;
+const MAX = 3;
+const KINDS = {lecture: "讲新内容", homework: "作业", review: "复习", mock: "考前模拟"};
+const root = document.getElementById("close-panel");
+
+function el(tag, style, text) {
+  const node = document.createElement(tag);
+  if (style) node.style.cssText = style;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function stamp(iso) {
+  return iso ? iso.slice(5, 10) + " " + iso.slice(11, 16) : "";
+}
+
+function send(text) {
+  const preview = document.getElementById("cp-preview");
+  if (typeof sendPrompt === "function") {
+    sendPrompt(text);
+    preview.textContent = text;
+    return;
+  }
+  preview.textContent = text;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(text).then(function () {
+      preview.textContent = text + "（已复制，直接粘贴发送）";
+    }).catch(function () {});
+  }
+}
+
+function build() {
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 8px",
+    "下次确定要做的勾上（最多 " + MAX + " 项），我先备好；不勾就不备"));
+  const prepared = DATA.prepared || {}, groups = {}, boxes = [];
+  (DATA.candidates || []).forEach(function (c) { (groups[c.course] = groups[c.course] || []).push(c); });
+  function limit() {
+    const picked = boxes.filter(function (b) { return b.checked; }).length;
+    boxes.forEach(function (b) { b.disabled = !b.checked && picked >= MAX; });
+  }
+  Object.keys(groups).forEach(function (course) {
+    const card = el("div", "background:var(--lp-surface-1);border-radius:var(--lp-radius);padding:10px 14px;margin:0 0 8px");
+    const head = el("div", "display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 0 4px");
+    head.appendChild(el("span", "font-weight:500", course));
+    const ready = prepared[groups[course][0].course_id] || {};
+    if (ready.opening) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "开场题 " + stamp(ready.opening)));
+    if (ready.pack) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "已有备课包 " + stamp(ready.pack)));
+    const owed = (DATA.due_by_course || {})[groups[course][0].course_id];
+    if (owed) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "到期复习 " + owed + " 项"));
+    card.appendChild(head);
+    groups[course].forEach(function (c) {
+      const row = el("label", "display:flex;align-items:center;gap:8px;padding:2px 0");
+      const box = el("input");
+      box.type = "checkbox";
+      box.dataset.text = course + "：" + c.label;
+      box.onchange = limit;
+      boxes.push(box);
+      row.appendChild(box);
+      row.appendChild(el("span", "", c.label));
+      row.appendChild(el("span", "font-size:12px;color:var(--lp-text-muted)", KINDS[c.kind] || ""));
+      card.appendChild(row);
+    });
+    root.appendChild(card);
+  });
+  if (!boxes.length) root.appendChild(el("div", "color:var(--lp-text-secondary)", "没有候选，直接说下次想做什么。"));
+  const bar = el("div", "display:flex;gap:8px;margin:12px 0 0");
+  const go = el("button", "", "备课 ↗");
+  go.onclick = function () {
+    const picked = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.dataset.text; });
+    send(picked.length ? "备课：" + picked.join("；") : "这次不备课");
+  };
+  const skip = el("button", "", "这次不备 ↗");
+  skip.onclick = function () { send("这次不备课"); };
+  bar.appendChild(go);
+  bar.appendChild(skip);
+  root.appendChild(bar);
+  const hint = typeof sendPrompt === "function" ? "点按钮会把选择发到对话里：" : "点按钮会生成并复制选择文本：";
+  const preview = el("div", "margin:1rem 0 0;font-size:13px;color:var(--lp-text-secondary)", hint);
+  preview.appendChild(el("span", "color:var(--lp-text-primary)", ""));
+  preview.lastChild.id = "cp-preview";
+  root.appendChild(preview);
+}
+
+if (!DATA) {
+  root.appendChild(el("div", "color:var(--lp-text-secondary)", "面板数据未填入：把 panel 命令的输出加上 candidates 替换到 DATA。"));
+} else {
+  build();
+}
+</script>
+</body>
+</html>
