@@ -6,6 +6,8 @@
 <title>收尾面板</title>
 <style>
   :root {
+    color-scheme: light dark;
+    --lp-bg: var(--surface-0, var(--background, #ffffff));
     --lp-surface-1: var(--surface-1, #f5f5f7);
     --lp-surface-2: var(--surface-2, #ffffff);
     --lp-text-primary: var(--text-primary, #1f2328);
@@ -17,6 +19,7 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
+      --lp-bg: var(--surface-0, var(--background, #0d1117));
       --lp-surface-1: var(--surface-1, #21262d);
       --lp-surface-2: var(--surface-2, #161b22);
       --lp-text-primary: var(--text-primary, #e6edf3);
@@ -26,7 +29,7 @@
       --lp-border-accent: var(--border-accent, #58a6ff);
     }
   }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--lp-text-primary); }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--lp-bg); color: var(--lp-text-primary); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
   button {
     cursor: pointer; border: 1px solid var(--lp-border); background: var(--lp-surface-2);
