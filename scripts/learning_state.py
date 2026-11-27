@@ -1509,6 +1509,77 @@ def panel(root, current, reviews, now):
             "paused": sorted(paused)}
 
 
+PANEL_TIERS_TEXT = (
+    ("light", "轻", "低注意力", "回放已学动画、事实类快问、预览地图；答错不记失败"),
+    ("standard", "常", "中等注意力", "开场题、首讲加讲后应用；作业自做、先报错误处数"),
+    ("deep", "深", "高注意力", "冷测、自己推导、限时模拟、迁移题；唯一可验证掌握与关闭复习项"),
+    ("delegate", "托管", "不占注意力", "教师独自备课、整理资料、排版；不产生学习记录"),
+)
+
+
+def format_panel_text(facts):
+    """Render panel facts as numbered plain-text options for terminal/CLI agents."""
+    focus = facts.get("focus_course")
+    default_tier = (facts.get("last_tier") or {}).get(focus) or "standard"
+    lines = [
+        f"开场面板（{facts['as_of']}）",
+        f"当前焦点：{focus or '无（尚未注册课程）'}",
+        "",
+    ]
+    dl = facts.get("deadlines") or {}
+    if dl.get("configured"):
+        lines.append("【近期截止】")
+        if not dl.get("available"):
+            lines.append(f"- 截止数据暂时不可读（{dl.get('reason', 'unknown')}）")
+        else:
+            source = f"（来源：{dl['source']}）" if dl.get("source") else ""
+            lines.append(f"- 检查时间：{dl.get('checked_at', '')}{source}")
+            for item in dl.get("upcoming") or []:
+                lines.append(f"  · {item['due_at']}  [{item['course']}] {item['name']}")
+            if not (dl.get("upcoming") or []):
+                lines.append("  · 未来 14 天无未交截止")
+            if dl.get("overdue"):
+                lines.append(f"  · 已过截止待核：{dl['overdue']} 项")
+            if dl.get("failed_courses"):
+                lines.append(f"  · 抓取失败课程：{', '.join(dl['failed_courses'])}")
+        lines.append("")
+    lines.append("【注意力档位（选一项）】")
+    for idx, (key, label, cost, desc) in enumerate(PANEL_TIERS_TEXT, 1):
+        mark = " [默认]" if key == default_tier else ""
+        lines.append(f"{idx}. {label}（{cost}）{mark}：{desc}")
+    lines.append("")
+    lines.append("【课程与下一步】")
+    courses = facts.get("courses") or []
+    due_by_course = facts.get("due_by_course") or {}
+    prepared = facts.get("prepared") or {}
+    if not courses:
+        lines.append("- 尚未注册课程。可运行 `python3 scripts/learning_state.py course-add <id> --role primary --scaffold`。")
+    else:
+        for idx, c in enumerate(courses, 1):
+            cid = c["course_id"]
+            tags = []
+            if cid == focus:
+                tags.append("焦点")
+            if due_by_course.get(cid):
+                tags.append(f"到期复习 {due_by_course[cid]} 项")
+            prep = prepared.get(cid) or {}
+            if prep.get("opening"):
+                tags.append("有开场题")
+            if prep.get("pack"):
+                tags.append("有备课包")
+            suffix = f" [{' / '.join(tags)}]" if tags else ""
+            lines.append(f"{idx}. {cid}（{c['role']}）{suffix} — 下一步：{c['next_action']}")
+    q = facts.get("queue") or {}
+    lines.append("")
+    lines.append(
+        f"复习队列：开放 {q.get('open', 0)} 项（逾期 {q.get('overdue', 0)}，冻结 {q.get('frozen', 0)}）"
+    )
+    if facts.get("paused"):
+        lines.append(f"暂停课程：{', '.join(facts['paused'])}")
+    lines.append("回复档位编号/名称和课程名即可开始（例：“2，algorithms-princeton”）。")
+    return "\n".join(lines) + "\n"
+
+
 def criteria_from(texts):
     criteria = []
     for text in texts:
@@ -1963,6 +2034,8 @@ def main(argv=None):
     measuring.add_argument("--course")
     paneling = commands.add_parser("panel", help="read-only facts for the session-start panel")
     paneling.add_argument("--at", type=parse_iso_datetime)
+    paneling.add_argument("--format", choices=("json", "text"), default="json",
+                          help="output JSON (default) or numbered plain-text menu for CLI agents")
     course_cmd = commands.add_parser("course", help="rewrite a course's dashboard cells, status or role; --focus makes it the session focus")
     course_cmd.add_argument("course_id")
     for flag in COURSE_CELLS:
@@ -2099,6 +2172,9 @@ def main(argv=None):
         if at.tzinfo is None:
             at = at.replace(tzinfo=ZoneInfo(current["timezone"]))
         result = panel(args.root, current, reviews, at)
+        if args.format == "text":
+            print(format_panel_text(result), end="")
+            return 0
     elif args.command == "check":
         errors = check(args.root, current, reviews)
         result = {"ok": not errors, "errors": errors,

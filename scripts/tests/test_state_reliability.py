@@ -823,6 +823,29 @@ class WriterTests(WorkspaceCase):
         self.assertEqual((deadlines["overdue"], [d["name"] for d in deadlines["upcoming"]], deadlines["failed_courses"]),
                          (1, ["近"], ["b"]))
 
+    def test_panel_text_format_renders_numbered_choices_and_hides_unconfigured_deadlines(self):
+        before = snapshot(self.root)
+        res = self.cli("panel", "--at", f"{ON}T12:00:00Z", "--format", "text")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("1. 轻（低注意力）", res.stdout)
+        self.assertIn("2. 常（中等注意力） [默认]", res.stdout)
+        self.assertIn("algorithms-princeton", res.stdout)
+        self.assertNotIn("【近期截止】", res.stdout)
+        self.assertEqual(snapshot(self.root), before)
+        # Once materials/deadlines.json exists, text mode renders the deadlines block.
+        snap = self.root / state.DEADLINE_SNAPSHOT
+        snap.parent.mkdir(parents=True, exist_ok=True)
+        snap.write_text(json.dumps({
+            "schema_version": 1,
+            "source": "manual",
+            "checked_at": f"{ON}T08:00:00Z",
+            "owed": [{"course": "linear-algebra", "name": "HW1", "due_at": "2026-01-16T23:59:00Z", "lock_at": None}],
+        }), encoding="utf-8")
+        res2 = self.cli("panel", "--at", f"{ON}T12:00:00Z", "--format", "text")
+        self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
+        self.assertIn("【近期截止】", res2.stdout)
+        self.assertIn("[linear-algebra] HW1", res2.stdout)
+
 
 class ResumeTests(WorkspaceCase):
     def invoke(self, *args):

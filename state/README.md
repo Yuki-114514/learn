@@ -134,7 +134,7 @@ render 只改变视图日期和生成的 MEMORY，不改变学习等级。`rende
 
 作答三字段：条件 `after-teaching`（刚讲完或刚给过提示）、`exit-test`（同场换情境、不看材料）、`cold`（隔场、未先重讲）；提示 `none`、`light`、`heavy`、`given`；结果 `correct`、`slip`（方法对，算错或抄错）、`wrong`。档位 `light`、`standard`、`deep`、`delegate` 对应 `system/PROTOCOL.md` §5.3 的轻、常、深、托管。
 
-`metrics [--since D] [--course C]` 汇总两份日志：冷测无提示通过率、笔误占比、自查发现率、同一目标冷测失败两次以上的清单、各档和各课用时；每个比例都附样本数，小样本不要当结论。`panel [--at 时间]` 给开场面板和收尾面板的事实（截止、队列与各课到期复习数、知识点计数、本周各档用时、各课上一场的档、`output/prep/` 里已备好的开场题和备课包）。
+`metrics [--since D] [--course C]` 汇总两份日志：冷测无提示通过率、笔误占比、自查发现率、同一目标冷测失败两次以上的清单、各档和各课用时；每个比例都附样本数，小样本不要当结论。`panel [--at 时间] [--format json|text]` 给开场面板和收尾面板的事实（截止、队列与各课到期复习数、知识点计数、本周各档用时、各课上一场的档、`output/prep/` 里已备好的开场题和备课包）；在纯文本或终端代理环境里可直接用 `--format text` 输出编号文字选项。
 
 ## Review 字段
 
