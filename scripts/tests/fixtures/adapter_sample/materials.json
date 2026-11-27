@@ -1,0 +1,27 @@
+{
+  "channels": {
+    "files": {"status": "ok", "count": 1},
+    "modules": {"status": "ok", "count": 1},
+    "assignments": {"status": "ok", "count": 1}
+  },
+  "files": [
+    {
+      "remote_id": "1001",
+      "title": "Lecture 01.pdf",
+      "size": 102400,
+      "folder": "course files/slides",
+      "locked": false,
+      "page_url": "https://lms.example.com/courses/101/files/1001",
+      "download_url": null,
+      "updated_at": "2026-09-05T08:00:00Z"
+    }
+  ],
+  "links": [
+    {
+      "remote_id": "201",
+      "title": "Course Homepage",
+      "url": "https://cs.example.com/la"
+    }
+  ],
+  "referenced_file_ids": ["1001"]
+}

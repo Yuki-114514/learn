@@ -1,0 +1,6 @@
+{
+  "protocol_version": 1,
+  "adapter": "sample-lms",
+  "supports_download_cmd": true,
+  "channels": ["files", "modules", "assignments"]
+}

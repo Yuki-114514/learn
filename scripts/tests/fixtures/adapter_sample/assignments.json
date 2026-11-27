@@ -1,0 +1,15 @@
+{
+  "assignments": [
+    {
+      "remote_id": "A1",
+      "name": "HW1",
+      "published": true,
+      "due_at": "2026-09-20T23:59:00Z",
+      "lock_at": null,
+      "submission_state": "unsubmitted",
+      "submitted_at": null,
+      "offline": false,
+      "url": "https://lms.example.com/courses/101/assignments/A1"
+    }
+  ]
+}
