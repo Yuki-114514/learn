@@ -15,3 +15,22 @@ cs144/minnow/
 
 # Obsidian local workspace state
 .obsidian/
+
+# Python bytecode caches
+__pycache__/
+**/__pycache__/
+
+# Local-only privacy scan patterns (never committed)
+.privacy-patterns.local
+
+# Course materials: originals, conversions and sync artifacts stay local
+materials/
+tmp/
+# Generated opening problems, prep packs, reports and review sheets stay local
+output/
+# Course documents anywhere in the tree (copyrighted; never tracked)
+*.pdf
+*.ppt
+*.pptx
+*.doc
+*.docx
