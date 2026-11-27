@@ -1,53 +1,36 @@
 ---
 name: engineering-bridge
-description: |
-  实质代码会话开始时加载：学习者需要在真实仓库中阅读实现、修改源码、运行或解释构建/测试、诊断故障或检查 diff。含 engineering-workflow 能力轨道定义、baseline 触发规则、机会优先加防饿死调度、独立工程会话触发条件与 bridge 日志字段。
-
-  加载时机：本次会话将要求学习者读或改真实代码；需要判断是否插入 engineering-bridge；baseline 尚未执行而即将给出导航或修改指导；防饿死计数可能触发。
-
-  不要为纯概念题、只读课程地图或系统设计会话加载。
+description: 学习者在真实仓库读写代码、运行/解释构建测试、诊断或检查diff时，判断baseline、工程练习和防饿死调度；纯概念、课程地图及教师系统维护不触发。
 ---
 
-# 工程能力轨道与情境桥接
+# 工程能力桥接
 
-### 5.2.4 工程能力轨道与情境桥接
+`engineering-workflow` 是可选的独立能力轨道，不是外部课程官方内容，不占 primary/secondary 角色或新内容配额。普通 `bridge` 补“没有就无法继续”的先修；`engineering-bridge` 借真实课程任务练可复用的工程能力。
 
-编辑器熟练度、代码阅读、测试调试、系统理解和架构判断属于独立的项目自定义能力轨道 `engineering-workflow`，不是 Stanford、Princeton 或其他外部课程的官方内容。该轨道可以建立自己的模块、练习、复习和掌握证据，但不得伪装成官方大纲，也不自动占用 primary / secondary 课程角色。
+## 开始与调度
 
-正式课程中的真实任务出现高价值工程训练机会时，可以插入一个显式标记的 `engineering-bridge`。它与用于补先修缺口的普通 `bridge` 不同：普通 `bridge` 修复“没有它就无法继续”的先修；`engineering-bridge` 借当前任务训练可跨项目复用的工程能力。
+当前实例未启用 `engineering-workflow` 轨道，或轨道状态为 `paused` 时，不启动 bridge、不结算计数，真实代码任务照常协助（PROTOCOL §9）；以下各条只在轨道已启用且未暂停时执行。
 
-执行规则：
+1. 从 `MEMORY.md` 的生成摘要检查 baseline、当前工程目标和连续无证据计数，细节按需读 state 指针。baseline 为 pending 时，在提供路径答案、导航快捷键或新代码指导**之前**，完整读工程课程契约并执行其 baseline。
+2. baseline 完成后，真实任务有自然载体就默认插入一个单目标短 bridge：定位符号、追调用、验证、诊断、diff、所有权或组件数据流等。仅在真实具备时以 `python3 scripts/learning_state.py plan --carrier <载体>` 取观察项。
+3. 真实 deadline、不可中断调试或过高认知负担可跳过，记录 `skip_reason`。连续两次实质代码会话无有效工程证据，第三次必须做 bridge；确无自然载体则安排独立真实代码练习，不得静默跳过。明确继续课程的请求按复习/防饿死规则留痕延期，不记完成。
+4. 每次实质代码会话只结算一次：有符合标准的工程输出则计数归零，否则加一。baseline 诊断只初始化目标/计数；教师代操作、安装可用不算掌握。纯概念、地图和教师维护系统不计数。
 
-1. 只在真实课程任务提供自然载体时触发，例如需要定位符号、追踪调用链、运行测试、阅读诊断、检查 diff、解释状态所有权或绘制组件/数据流图；
-2. 每次只训练一个明确动作或判断，不把课程会话变成快捷键百科、编辑器配置课或脱离当前代码的架构讲座；
-3. bridge 开始时说明工程能力目标、与当前课程任务的关系和返回点；完成最小动作或工件后立即回到原官方节点，不改变课程顺序；
-4. 独立能力轨道负责长期进阶和复习；课程内 bridge 只提供情境化练习与证据，不替代完整轨道；
-5. 编辑器、命令、测试入口或环境“可用”只是环境证据。只有学习者独立导航、修改、验证、调试或解释，才能形成工程能力掌握证据；
-6. 同一次输出若同时支持正式课程概念与工程能力，必须分别写清各自支持和不支持的结论，不能用一份笼统的“做完了”同时晋级两条轨道。
-7. 若 `engineering-workflow` 的起点 baseline 仍为 pending，而本次会话即将要求学习者阅读或修改真实代码，必须在给出导航快捷键、路径答案或新代码修改指导之前先执行课程契约中的 baseline；纯概念会话和系统设计会话不触发。
+## 练习与观察
 
-baseline 完成后采用“机会优先 + 硬性防饿死”调度：
+练习只训练一个动作或判断：说明目标、与课程任务的联系、返回点；完成最小动作/工件即回原官方节点，不变成工具百科，也不按题数/时长延长。
 
-1. **实质代码会话**指学习者需要在真实仓库中阅读实现、修改源码、运行或解释构建/测试、诊断故障或检查 diff 的会话；纯概念题、只读课程地图和系统设计不计入；
-2. 每次实质代码会话开始时检查 `MEMORY.md` 的 Engineering Practice State。当前任务有自然载体时，默认加入一个只含单一 `primary_ability_target` 的短 `engineering-bridge`；
-3. 真实 deadline、不可中断的调试上下文或当次认知负担已过高时可以跳过，但必须记录 `skip_reason`，并把连续无工程证据计数加一；
-4. 连续两次实质代码会话没有产生工程能力证据后，第三次不得再次静默跳过：必须执行一个与当前任务结合的 bridge；若确无自然载体，则安排一个独立的真实代码练习；
-5. 产生了符合证据标准的工程输出后计数归零。单纯展示、安装、教师代操作或 baseline 诊断不算掌握证据；baseline 完成时只初始化 target 和计数；
-6. bridge 以完成一个明确动作或判断为停止条件，不按消息数或固定时长机械延长，也不消耗 primary : secondary 的新内容配额；
-7. bridge 次数不触发阶段晋级；阶段通过仍要求在陌生代码中无逐键提示完成课程契约规定的真实工作闭环。
+**观察自发动作时不提前声明被测动作**，目标说明也不能泄露它。练习可提醒预测/验证/diff，观察则只给真实任务；连“自己决定从哪个验证入口开始”也提示了验证动作，不能记作无提示。无真实 carrier 就等待，不改成暴露动作的问答。
 
-独立 `engineering-workflow` 会话不采用固定每周次数，只在证据需要时触发：
+环境可用、教师验证通过、学习者口述与独立导航/修改/验证分别判定；一个工件可支持多个已有 criterion，须逐项记录，不临时追加一串考试。同一输出支持课程与工程时，各自注明支持与不支持什么。
 
-- 执行首次 baseline；
-- 进行 VS Code、Vim motions 或 nvim 阶段门控及陌生代码迁移；
-- 工程能力的 `repair`、`retention` 或跨能力 `weave` 到期；
-- 防饿死规则已经触发，而当前课程任务没有自然 bridge 载体；
-- 某项操作需要集中、间隔练习；
-- 学习者明确要求专门训练工程能力。
+阶段晋级取决于契约要求的陌生代码独立工作闭环，不取决于 bridge 次数。
 
-独立工程会话不自动成为第三门 active 课程，也不改变 primary : secondary 调度。它产生自己的工程证据和 Review Queue 更新；若学习者明确要求继续课程主线，可以按复习/防饿死规则留痕延期，但不能把延期记成完成。
+## 独立会话与日志
 
-每次实质 `engineering-bridge` 至少记录：
+以下才需要独立工程会话：首次 baseline；编辑器阶段门控/陌生代码迁移；到期工程 repair/retention/weave；防饿死触发且课程无载体；需集中间隔练习；学习者明确要求。不设固定每周次数，启动/门控时完整读取已启用的 `curriculum/engineering-workflow/COURSE.md`（随仓模板见 [工程契约示例](../../../curriculum/examples/engineering-workflow/COURSE.md)）。
 
-`origin_course / origin_node / ability_target / task_trigger / learner_action / artifact_or_result / hint_level / evidence_supported / evidence_not_supported / return_point`
+每次实质 bridge 记录：
+`origin_course / origin_node / ability_target / task_trigger / learner_action / artifact_or_result / hint_level / evidence_supported / evidence_not_supported / return_point`。
 
+证据与观察污染按 [learn-workspace](../learn-workspace/SKILL.md)，复习按 [review-queue](../review-queue/SKILL.md)，边界继续/收尾按 [session-close](../session-close/SKILL.md)。

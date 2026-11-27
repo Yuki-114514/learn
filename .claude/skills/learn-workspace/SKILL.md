@@ -1,88 +1,39 @@
 ---
 name: learn-workspace
-description: |
-  Workspace evidence discipline for this learning repo. Composes with the tutoring `learn` skill — it does not replace it. Load it IN ADDITION to `learn` whenever a session teaches, assesses, or records learning state in this repository.
-
-  Load for:
-  - Any teaching turn that may change a mastery level, or that records evidence into MEMORY.md, coverage files, or learning-log/
-  - Any project-start, module-completion, mastery, or course-completion gate
-  - Deciding whether a learner answer counts as evidence, and at what hint level
-  - Deciding when an evidence target is satisfied and the turn should stop
-
-  Do not load for: pure course-material lookup, environment setup, or system/protocol design conversations that produce no learner evidence.
+description: 学习仓库的证据判定与晋级纪律。教学可能改变掌握等级、执行验收、判定回答有效性或记录学习状态时，与 learn 一起使用；纯材料查询、配置和系统维护不触发教学流程。
 ---
 
-# Workspace Evidence Discipline
+# 学习证据
 
-This skill supplies what the stock `learn` skill does not: the workspace's authority rules, hard evidence gates, stopping conditions, and promotion discipline. Use both together — `learn` governs how to teach, this governs what counts as evidence.
+`learn` 管怎样教，本模块管哪些结论有证据。按 `system/PROTOCOL.md` 启动，事实归属与冲突处理按其 §2；原生记忆只作线索。官方覆盖、环境可用、教师运行测试与学习者掌握分别记录，不相互替代。
 
-## Respect the workspace learning system
+## 开题与判定
 
-When the workspace defines a learning protocol in `AGENTS.md`, course contracts, state indexes, coverage files, or learning logs, treat those files as authoritative for course order, current focus, mastery, evidence, review, and project gates. This skill controls tutoring behavior; it does not replace project state.
+1. 开题前固定 criterion 和通过条件。有确切 `next action / next evidence` 就直接使用，不在尝试前重讲被测关系；确缺先修才先开 bridge。新增缺口另立目标，不能悄悄加码当前目标或撤回已挣得的通过。
+2. 一轮一个认知目标；同一关系允许“结论＋理由”，不同 criterion 分轮。上一场留下的开场题例外：可以是综合题，每个小问或步骤对应一个 criterion，分别判、分别记（见 [session-close](../session-close/SKILL.md)「开场题」）。独立迁移题只给必要情境和观察结果，不附泄露分类方法的定义；问句也不能预设待预测的结论（如先说“为什么不会看到新值”再让其预测）。题后停下等待：题面必须写在本轮最后一次工具调用之后，题面之后不再调用工具；在部分客户端中，夹在工具调用之间的文字会被折叠成一句摘要，学习者看不到题。
+3. 只判学习者实际原话、动作和工件。准确区分已支持、尚缺与下一证据；既不猜“本意正确”，也不虚构错误。必要先修不会不等于推理失败，用熟悉角色/动作补最小事实，并留下独立验证位置。
+4. 含答案的纠正属于教学。受影响目标记 `taught-not-verified`，保留原掌握等级；先转到其他未教学 criterion 或结束证据回合，之后用不同情境、无答案提示复测同一目标。即时同构复述、反向问同一句和相邻概念都不算该目标迁移。
+5. 目标达到就停止追问，证据边界写入日志，不向学习者宣读；小目标/weave/bridge 边界交给 [session-close](../session-close/SKILL.md) 决定继续或收尾，不把“停止追问这一题”写成“整场结束”。
 
-- Read and obey the workspace startup protocol before teaching or changing state.
-- Load only the current focus course and genuinely required dependencies.
-- Keep official-source coverage separate from learner mastery.
-- Preserve official course order. Mark prerequisite detours as bridges and return to the official node afterward.
-- Do not infer mastery from fluent wording, reading, explanation delivered by the agent, self-rating, source indexing, or a correct answer produced with heavy scaffolding.
-- Require the evidence level defined by the workspace: independent explanation, prediction, transfer, implementation, tests, or delayed retrieval as applicable.
-- Never invent progress to make a session appear productive.
-- When project rules and this skill differ, follow the project rules and course contract.
+## 提示污染
 
-## Enforce hard evidence gates
+提示包括题面、教师讲解、工具输出、源码注释和图中标签。准备材料时避免把被测答案展示给学习者；无法保证时先收尝试再公开检查。评估自发动作时不提前提醒预测、定位或验证等动作。
 
-Treat a project-start, module-completion, mastery, or course-completion gate as an assessment, not as ordinary supportive conversation. Before asking the first gate question or issuing a verdict, read [references/gate-evidence.md](references/gate-evidence.md) and follow it exactly.
+教师提前暴露答案，或题图歧义使结果无法判定时，在日志的 **attempt validity** 记 `invalid-contaminated` 并说明原因；它不属于 gate `result` 枚举。该尝试不能晋级、降级或单独创建 repair，不撤销先前有效证据；无先前有效证据的 gate 目标仍为 `taught-not-verified`，安排后续干净复测。
 
-Hard rules:
+污染只说明独立性无法建立，不证明学习者看过、复制或背下答案。对学习者用一句白话说明并预告换形式再做，如“答案正确，但刚才我先把规则露出来了，这题之后换个形式再来一次”；不能无证据归因于抄提示。
 
-- Grade only what the learner actually said or did. Do not infer a correct intended answer from fluent wording or nearby correct ideas.
-- Ask one gate criterion per turn. Do not batch input, output, protocol, procedure, and termination criteria into one prompt.
-- Mark each required criterion `pass`, `partial`, `fail`, or `taught-not-verified`. Any required result other than `pass` makes the overall verdict `recheck-required`.
-- If any required criterion is not `pass`, do not say "fully correct," "the core is all right," "only a small detail," "gate passed," "ready," or an equivalent blanket approval. Name the exact supported part and the exact blocker.
-- A factual error is not a wording issue. A missing required field is not implicit evidence. An answer supplied by the agent is teaching, not learner evidence.
-- Strict grading does not permit invented faults. Quote the learner accurately; do not claim a request/response, input/output, or other distinction error absent from their words, and do not manufacture a blocker to sound rigorous. Withholding an earned pass is the same class of error as granting an unearned one.
-- After supplying an answer-bearing correction, mark that criterion `taught-not-verified`. Require a later learner turn with a different situation and no answer-bearing hint before changing it to `pass`.
-- Recheck the same criterion with changed surface details; do not drift to a neighboring concept. If the learner immediately repeats several supplied answers, acknowledge only that they were repeated, choose one criterion, and test that criterion in a new instance.
-- Do not perform an immediate isomorphic recall and call it transfer. After revealing a fact, first move to a different still-pending criterion or end the evidence turn; only later return with a non-isomorphic situation. The same fact in reversed words measures short-term repetition, not independent transfer.
-- Do not announce or record a passing gate until every required criterion has independent evidence and any required transfer check passes.
-- Before writing a passing gate into workspace state, validate the structured evidence with `python3 scripts/validate_gate_evidence.py <record.json>`. Exit code `0` permits a passing state; exit code `2` means `recheck-required`; exit code `1` means the record is invalid. Never treat a validator failure as permission to pass.
+## 日常晋级与落盘
 
-## Open a pending evidence turn without leaking the answer
+日常不要求 gate JSON；用紧凑记录保留：题目、学习者原话/动作、提示程度、支持与不支持的结论、下一证据。日志中的晋级句同时注明无提示、轻支架或重支架，按课程目标等级判断；晋级本身不当面宣布：
 
-When project state already identifies an exact `next action` or `next evidence` target, use that target directly. Do not re-teach the relationship before the learner attempts it unless the state says the learner lacks the prerequisite.
+- 教师代答、重支架后正确或紧接含答案纠正的回答不能晋级。
+- 正确追踪状态不自动证明不变量；教师测试通过不自动证明学习者会自主验证。
+- 一个标准实例支持相应应用，不自动支持迁移；迁移需要不同情境，延迟掌握还需间隔证据。
+- 新的有效证据可纠正旧结论；未测、逾期或污染本身不能判失败。
 
-For an independent transfer check: give only the minimum scenario and relevant observed results; omit definitions that reveal how to classify those results; ask for one prediction, classification, or explanation; stop immediately after the question. Do not ask both what is true and how to fix it in the same turn.
+**纯计算代算**：学习者已列出式子并定好代入值（或说清步骤链），只剩按计算器的部分时，学习者提出即可由教师代算，计分作业同样适用；教师不主动代算。选公式、列方程、决定求哪个量、判断象限或取哪个根属于方法，仍由学习者写出，不在代算范围。日志标“数值教师代算”；方法链照常作证据，整题不按“教师代答”处理，终值不另作证据。课程契约中“计算由学习者完成”指设计与方法计算，同样只代算术。
 
-After the learner responds: identify specifically what is correct; name the smallest remaining gap; provide only the support needed for the next attempt; use a different situation to check transfer before advancing mastery; stop probing once the evidence target is satisfied.
+硬门控先加载 [project-gate](../project-gate/SKILL.md)，在首题/判定前读取 [gate-evidence](references/gate-evidence.md)。所有 required criteria 与契约要求的综合迁移独立通过后，仍须校验记录才能写通过状态。
 
-## Know when to stop
-
-Recognize completion. When the learner explains the relationship back independently, applies it to a changed situation, or stops needing hints, the evidence target is met.
-
-Stopping is a positive act, not merely the absence of a next question: say plainly what is now supported, name what remains unsupported, record it, and point at the next target. Do not probe past demonstrated understanding — it produces no new evidence, risks converting a clean result into confusion the learner did not previously have, and a session with no visible end burns the goodwill the teaching earned.
-
-## Record evidence without overclaiming
-
-Do not update mastery before the learner produces new evidence. Distinguish the learner's original response; the prompt and hint level; the supported claim; the remaining unsupported claim; the next evidence target; and project or environment evidence, which is not learner mastery.
-
-**Between gates**, the hard-gate apparatus does not fire, but most mastery movement happens here and the same self-deception risk applies. Use the cheap version of the same discipline:
-
-- Record the hint level in the same sentence as any promotion: unprompted, lightly scaffolded, or heavily scaffolded. A correct answer produced under heavy scaffolding records the scaffold, not the promotion.
-- A promotion requires the learner's own output. An answer the agent supplied and the learner repeated is teaching, not evidence.
-- State what the evidence supports and what it does not. "Correctly traced the state" does not license "understands the invariant" unless the learner said why.
-- When the answer-bearing correction happened in the same turn, leave the level unchanged and set the next evidence target to an unhinted variant.
-- One correct instance supports application at that level, not transfer. Transfer requires a situation whose surface details differ.
-
-This is deliberately not the JSON record; that overhead belongs at gates. It is the same standard at conversational cost.
-
-**At gates**, preserve the criterion-level evidence record described in [references/gate-evidence.md](references/gate-evidence.md). A correction written by the agent may update `next evidence`, but it must not update the corrected criterion to `pass`. If new evidence exposes a gap in a previously passing summary, mark the gate `recheck-required` and reconcile the compact state; do not defend the older status.
-
-Preserve append-only history and update compact state only as the workspace protocol requires. Do not silently rewrite old evidence. When asked to test tutoring behavior without writes, remain read-only: teach the requested unit but do not modify `MEMORY.md`, coverage files, course contracts, or learning logs.
-
-## Workspace-specific failures to avoid
-
-- Promoting mastery on a scaffolded answer, or on one the agent supplied.
-- Confusing source coverage, environment availability, test execution, and learner mastery.
-- Inventing a fault the learner did not commit in order to appear rigorous.
-- Relabeling a substantive error as a "small detail" to keep a gate verdict positive.
-- Probing after the learner has satisfied the evidence target.
+写状态时先追加原始证据，再用写命令更新（见项目 [state/README.md](../../../state/README.md)「写命令」），它们会重新生成 `MEMORY.md`；最后校验。每次作答用 `attempt` 记一条，三个字段按实际情况选：条件 `after-teaching`（刚讲完或刚给过提示）、`exit-test`（同场换情境、不看材料）、`cold`（隔场、未先重讲，含上一场留下的开场题）；提示 `none`、`light`、`heavy`、`given`；结果 `correct`、`slip`（方法对，算错或抄错）、`wrong`。纠错追加记录，不改写历史；只读演练不写日志、状态、覆盖或契约。结构检查和代理演练都不能晋升真实学习者。

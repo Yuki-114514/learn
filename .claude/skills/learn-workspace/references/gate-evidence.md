@@ -1,29 +1,8 @@
-# Hard Gate Evidence Protocol
+# Gate evidence record
 
-Use this protocol for project-start, module-completion, mastery, and course-completion gates.
+仅在硬门控首题/判定及写入时读取。流程由 [project-gate](../../project-gate/SKILL.md) 定义，提示与证据有效性由 [learn-workspace](../SKILL.md) 定义。
 
-## Verdict sequence
-
-1. Expand the gate into explicit required criteria from the workspace protocol and course contract.
-2. Ask one criterion per learner turn.
-3. Grade the learner's raw response before teaching:
-   - `pass`: accurate and complete enough for the criterion, with independent learner evidence;
-   - `partial`: correct direction but a required element is missing or imprecise;
-   - `fail`: factual error, incompatible procedure, or no relevant answer;
-   - `taught-not-verified`: the agent supplied answer-bearing information and no later independent transfer exists.
-4. Give criterion-specific feedback. Never use a blanket positive verdict when any required criterion is not `pass`.
-5. If teaching is needed, provide the smallest useful scaffold and set the criterion to `taught-not-verified` when the scaffold reveals the answer.
-6. Do not immediately ask the revealed fact again in reversed wording. Work on a different still-pending criterion or end the evidence turn, then later recheck the original criterion with a non-isomorphic situation and no answer-bearing hint. Do not call work on an adjacent criterion transfer for the original one.
-7. Run an integrated transfer only after every individual required criterion has passed.
-8. Record `pass` only if all required criteria and the required transfer are independently passed. Otherwise record `recheck-required`.
-
-Agent explanations, corrections, examples containing the answer, source summaries, and immediately repeated answers are not independent evidence.
-
-Be evidence-strict without inventing faults. Preserve the learner's actual request/response, input/output, and other distinctions. If a repeated answer is correct but directly supplied, say that it was correctly repeated yet remains `taught-not-verified`; do not falsely claim a semantic error to justify withholding the pass.
-
-## Required record
-
-Create a JSON record before changing a hard-gate state:
+写入前建立 JSON，保留每项相关原话。下面仅展示格式，不能作为实际通过证据：
 
 ```json
 {
@@ -33,14 +12,14 @@ Create a JSON record before changing a hard-gate state:
     {
       "id": "input",
       "required": true,
-      "learner_quote": "learner's exact relevant words",
+      "learner_quote": "学习者相关原话",
       "result": "pass",
       "evidence": "independent-standard"
     }
   ],
   "transfer_check": {
     "required": true,
-    "learner_quote": "learner's exact response in a different situation",
+    "learner_quote": "学习者在不同情境中的原话",
     "result": "pass",
     "evidence": "independent-transfer"
   },
@@ -48,40 +27,22 @@ Create a JSON record before changing a hard-gate state:
 }
 ```
 
-Allowed criterion results are `pass`, `partial`, `fail`, and `taught-not-verified`.
+- `result`：`pass / partial / fail / taught-not-verified`。
+- `evidence`：`independent-standard / independent-transfer / scaffolded / agent-supplied / missing`；只有前两种支持单项 `pass`。
+- `overall`：`pass / recheck-required`，必须与所有 required criteria 及必需迁移一致。
+- `project-start` 必须有 `transfer_check`，通过时 evidence 必须为 `independent-transfer`；其他门控按契约声明迁移要求。
+- `invalid-contaminated` 只记日志中的 attempt validity，不填入 result；教师提示后的即时复述不是独立 evidence。
 
-Allowed evidence values are:
-
-- `independent-standard`
-- `independent-transfer`
-- `scaffolded`
-- `agent-supplied`
-- `missing`
-
-Only `independent-standard` and `independent-transfer` can support `pass`. A `project-start` gate requires an `independent-transfer` transfer check.
-
-Run:
+从**项目根目录**运行：
 
 ```bash
-python3 .agents/skills/learn/scripts/validate_gate_evidence.py path/to/record.json
+python3 scripts/validate_gate_evidence.py path/to/record.json
 ```
 
-Interpret the exit code:
+| 退出码 | 含义与动作 |
+|---|---|
+| `0` | 结构有效且整体通过，核对原话语义后可写通过状态 |
+| `2` | 记录有效但仍需复核，保持 `recheck-required` |
+| `1` | 文件/结构/内部一致性无效，修正后重验 |
 
-- `0`: valid passing gate;
-- `2`: valid evidence record, but gate is `recheck-required`;
-- `1`: invalid or internally inconsistent record.
-
-Do not write `ready`, `mastered`, `completed`, or an equivalent passing state unless the validator exits `0`. A structurally valid `recheck-required` record is not a passing record.
-
-## Feedback language
-
-When evidence is mixed, use this pattern:
-
-```text
-You correctly established <specific supported relationship>.
-The gate is not yet passed because <specific required criterion> is <missing, imprecise, or incorrect>.
-We will check only <one criterion> next.
-```
-
-Avoid “basically correct,” “all core logic is right,” “only a small detail,” and similar phrases unless every required criterion is already independently passed and the remaining point is explicitly non-gating.
+没有退出 `0`，不能写入 `ready / mastered / completed` 等通过状态。validator 不验证学习者是否实际独立，也不能让教师提供的示例成为证据。
