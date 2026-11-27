@@ -364,12 +364,18 @@ def display_title(item):
 
 
 @contextmanager
-def sync_lock(root):
-    """Serialize manifest updates against a concurrent platform sync run."""
+def sync_lock(root, blocking=True):
+    """Serialize manifest updates against a concurrent platform sync run.
+
+    Sync runs pass blocking=False so a second concurrent sync fails fast with
+    BlockingIOError; interactive materials.py writes keep blocking=True so they
+    wait for an in-flight sync to finish.
+    """
     path = Path(root) / "materials" / "_sync" / "sync.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    mode = fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with open(path, "a+") as lock:
+        fcntl.flock(lock, mode)
         yield
 
 

@@ -264,6 +264,22 @@ class PlatformSyncTests(unittest.TestCase):
         # supersede_before_date marks items updated before cutoff as superseded.
         self.assertEqual(by_id["mock-lms:20"]["status"], "superseded")
 
+    def test_concurrent_sync_lock_returns_exit_code_2(self):
+        # Holding sync_lock must cause a second non-blocking platform_sync run to fail fast with exit code 2.
+        with M.sync_lock(self.root):
+            with self.assertRaises(BlockingIOError):
+                with M.sync_lock(self.root, blocking=False):
+                    pass
+            proc = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "scripts/platform_sync.py"), "--root", str(self.root)],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertFalse(payload["ok"])
+        self.assertIn("another sync is running", payload["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

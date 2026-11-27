@@ -536,7 +536,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     on = datetime.fromisoformat(args.on).date() if args.on else None
     try:
-        with M.sync_lock(args.root):
+        with M.sync_lock(args.root, blocking=False):
             summary = sync(args.root, config_path=args.config, apply=args.apply, only=args.course, on=on)
             if args.apply:
                 stamp = datetime.now(M.get_tz(args.root)).strftime("%Y-%m-%d-%H%M%S")
