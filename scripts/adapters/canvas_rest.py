@@ -93,7 +93,9 @@ class CanvasRestClient:
                 raw = resp.read().decode("utf-8")
                 link_hdr = resp.headers.get("Link") if getattr(resp, "headers", None) else ""
         except HTTPError as exc:
-            raise CanvasAPIError(f"HTTP {exc.code}", status=exc.code, transient=exc.code in (429, 500, 502, 503, 504)) from None
+            code = exc.code
+            exc.close()
+            raise CanvasAPIError(f"HTTP {code}", status=code, transient=code in (429, 500, 502, 503, 504)) from None
         except (URLError, TimeoutError, OSError) as exc:
             raise CanvasAPIError(f"network error: {type(exc).__name__}", transient=True) from None
         try:
@@ -149,7 +151,9 @@ class CanvasRestClient:
                         out.write(chunk)
                 return count
         except HTTPError as exc:
-            raise CanvasAPIError(f"download HTTP {exc.code}", status=exc.code, transient=exc.code in (429, 500, 502, 503, 504)) from None
+            code = exc.code
+            exc.close()
+            raise CanvasAPIError(f"download HTTP {code}", status=code, transient=code in (429, 500, 502, 503, 504)) from None
         except (URLError, TimeoutError, OSError) as exc:
             raise CanvasAPIError(f"download network error: {type(exc).__name__}", transient=True) from None
 

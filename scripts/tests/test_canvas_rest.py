@@ -56,9 +56,11 @@ class FakeOpener:
         url = req.full_url if hasattr(req, "full_url") else str(req)
         self.seen_requests.append((url, dict(req.header_items()) if hasattr(req, "header_items") else {}))
         val = self.routes[url]
+        if callable(val):
+            val = val()
         if isinstance(val, Exception):
             raise val
-        return val() if callable(val) else val
+        return val
 
 
 class CanvasRestAdapterTests(unittest.TestCase):
@@ -109,14 +111,14 @@ class CanvasRestAdapterTests(unittest.TestCase):
             f"{base}/folders/10/files?per_page=100": FakeResponse([
                 {"id": 2, "display_name": "Lec2.pdf", "size": 240, "folder_id": 10, "locked": False},
             ]),
-            f"{base}/folders/11/files?per_page=100": HTTPError(f"{base}/folders/11/files", 401, "Unauthorized", {}, None),
+            f"{base}/folders/11/files?per_page=100": lambda: HTTPError(f"{base}/folders/11/files", 401, "Unauthorized", {}, io.BytesIO(b"")),
             f"{base}/courses/101/modules?include[]=items&per_page=100": FakeResponse([
                 {"id": 1, "items": [{"id": 50, "type": "ExternalUrl", "title": "Syllabus", "external_url": "https://cs.example.com/syl"}]},
             ]),
             f"{base}/courses/101/assignments?per_page=100": FakeResponse([
                 {"id": 7, "description": 'See <a href="/courses/101/files/999">handout</a>'},
             ]),
-            f"{base}/courses/101/discussion_topics?per_page=100": HTTPError(f"{base}/courses/101/discussion_topics", 500, "Server Error", {}, None),
+            f"{base}/courses/101/discussion_topics?per_page=100": lambda: HTTPError(f"{base}/courses/101/discussion_topics", 500, "Server Error", {}, io.BytesIO(b"")),
         })
         client = CR.CanvasRestClient(self.cfg, self.fake_tok, opener=opener)
         res = CR.cmd_materials(client, "101")
