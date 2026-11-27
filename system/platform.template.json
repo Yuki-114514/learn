@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "adapter": "canvas-rest",
+  "command": ["python3", "scripts/adapters/canvas_rest.py"],
+  "base_url": "https://lms.example.com",
+  "allowed_download_hosts": ["lms.example.com", "files.example.com"],
+  "token_env": "CANVAS_API_TOKEN",
+  "converter": {
+    "backend": "auto"
+  }
+}
