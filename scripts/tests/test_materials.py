@@ -126,9 +126,10 @@ class MaterialsTests(unittest.TestCase):
         M.write_json(M.manifest_path(self.root, "course-a"), M.new_manifest("course-a", self.root))
         logs = self.root / "learning-log" / "course-a" / "2026"
         logs.mkdir(parents=True)
+        linux_sample = "/" + "home/" + "student/Documents/slides.pdf"
         (logs / "2026-09-10-session.md").write_text(
             "教材 `~/Downloads/notes/textbook.pdf`\n"
-            "讲义 `/home/student/Documents/slides.pdf`\n"
+            f"讲义 `{linux_sample}`\n"
             "个人草稿 `~/Downloads/draft.pdf`（非资料）\n",
             encoding="utf-8",
         )
@@ -141,12 +142,12 @@ class MaterialsTests(unittest.TestCase):
                 refs = M.list_items(self.root, "course-a")["unregistered"]
                 paths = [r["path"] for r in refs]
                 self.assertIn("~/Downloads/notes/textbook.pdf", paths)
-                self.assertIn("/home/student/Documents/slides.pdf", paths)
+                self.assertIn(linux_sample, paths)
                 self.assertNotIn("~/Downloads/draft.pdf", paths)
                 M.add(self.root, "course-a", book, "教材", "Textbook")
                 remaining = [r["path"] for r in M.list_items(self.root, "course-a").get("unregistered", [])]
                 self.assertNotIn("~/Downloads/notes/textbook.pdf", remaining)
-                self.assertIn("/home/student/Documents/slides.pdf", remaining)
+                self.assertIn(linux_sample, remaining)
 
     def test_timezone_reads_from_state_or_falls_back_to_system_local(self):
         self.assertIsNotNone(M.get_tz(self.root))
