@@ -44,7 +44,8 @@ done < "$audit_dir/slide-urls.txt"
 
 node "$script_dir/build-algorithms-coverage.mjs" \
   --source-dir "$audit_dir" \
-  --repo-root "$repo_root"
+  --repo-root "$repo_root" \
+  --captured-on "$(date -u +%F)"
 
 node -e '
 const audit = require(process.argv[1]);
@@ -61,4 +62,4 @@ if (!valid) {
   process.exit(1);
 }
 console.log("Algorithms coverage audit: PASS");
-' "$repo_root/curriculum/algorithms-princeton/AUDIT.json"
+' "$repo_root/curriculum/algorithms-princeton/source-inventory/AUDIT.json"
