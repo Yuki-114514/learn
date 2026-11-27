@@ -562,6 +562,40 @@ class ProgressTests(WorkspaceCase):
         self.assertTrue(report["ok"])
         self.assertTrue(any(item in w for w in report["warnings"]), report)
 
+    def test_progress_sync_adds_new_items_and_reports_orphans_without_deleting_evidence(self):
+        cid = self.course["course_id"]
+        # Append a new required item and a context row to the coverage table.
+        with self.coverage.open("a", encoding="utf-8") as stream:
+            stream.write(f"| {self.module}.k03 | c | required |\n| {self.module}.s99 | 备注 | context |\n")
+        # Before sync, check fails because k03 is missing from progress.
+        self.assertEqual(self.cli("check").returncode, 1)
+        res = self.cli("progress-sync", cid, "--on", ON)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertEqual(payload["added"], [f"{self.module}.k03"])
+        self.assertEqual(payload["orphaned"], [])
+        saved = json.loads((self.root / self.course["progress"]).read_text(encoding="utf-8"))
+        self.assertIn(f"{self.module}.k03", saved["items"])
+        self.assertEqual(saved["items"][f"{self.module}.k03"]["state"], "untaught")
+        self.assertNotIn(f"{self.module}.s99", saved["items"])
+        self.assertEqual(saved["items"][f"{self.module}.k01"]["state"], "taught")
+        self.assertIn(f"{self.module}.k03", (self.root / self.course["status_detail"]).read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+        # If an existing item disappears from coverage, progress-sync reports it and never deletes evidence.
+        self.coverage.write_text(
+            "| ID | 内容 | Requirement |\n|---|---|---|\n"
+            f"| {self.module}.k02 | b | required |\n| {self.module}.k03 | c | required |\n",
+            encoding="utf-8",
+        )
+        before = snapshot(self.root)
+        orphan_res = self.cli("progress-sync", cid)
+        self.assertNotEqual(orphan_res.returncode, 0)
+        orphan_payload = json.loads(orphan_res.stdout)
+        self.assertEqual(orphan_payload["orphaned"], [f"{self.module}.k01"])
+        self.assertEqual(snapshot(self.root), before)
+        still_there = json.loads((self.root / self.course["progress"]).read_text(encoding="utf-8"))
+        self.assertIn(f"{self.module}.k01", still_there["items"])
+
 
 class WriterTests(WorkspaceCase):
     def setUp(self):

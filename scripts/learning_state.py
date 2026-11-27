@@ -1704,6 +1704,35 @@ def write_item(root, current, args, on):
     return {args.course_id: progress}, {"item": args.item_id, "state": item["state"], "level": item.get("level")}
 
 
+def write_progress_sync(root, current, args):
+    """Add new non-context coverage items as untaught; report orphaned items without silently deleting evidence."""
+    course = course_of(current, args.course_id)
+    if "progress" not in course or "coverage_current" not in course:
+        raise ValueError(f"progress-sync: {args.course_id} has no progress/coverage configuration")
+    progress = load_progress(root, course)
+    items = progress.get("items")
+    if not isinstance(items, dict):
+        raise ValueError(f"progress-sync: {course['progress']}: expected items object")
+    tracked, context = coverage_items(root, course)
+    added = sorted(tracked - set(items))
+    orphaned = sorted(set(items) - tracked - context)
+    if orphaned:
+        return None, {
+            "ok": False,
+            "course": args.course_id,
+            "added_pending": added,
+            "orphaned": orphaned,
+            "errors": [
+                f"{course['progress']}: {len(orphaned)} orphaned progress item(s) not in coverage tables "
+                f"({', '.join(orphaned)}); not deleted automatically so evidence is preserved"
+            ],
+        }
+    for item_id in added:
+        items[item_id] = {"state": "untaught", "level": None, "updated_on": None, "note": "未教", "evidence": []}
+    progress["items"] = {k: items[k] for k in sorted(items)}
+    return {args.course_id: progress}, {"course": args.course_id, "added": added, "orphaned": [], "total_items": len(items)}
+
+
 def write_review_add(current, reviews, args, on):
     course = course_of(current, args.course)
     frozen_guard("review-add", course)
@@ -1837,7 +1866,7 @@ def write_session(root, current, args, now):
     return {"event": "end", "session_id": args.session_id, "at": stamp, "log": args.log}, True
 
 
-WRITERS = ("course", "course-add", "objective", "item", "review-add", "review-settle", "review-defer", "attempt", "session")
+WRITERS = ("course", "course-add", "objective", "item", "progress-sync", "review-add", "review-settle", "review-defer", "attempt", "session")
 
 
 def run_writer(args, current, reviews, today):
@@ -1854,6 +1883,11 @@ def run_writer(args, current, reviews, today):
         result = {"objective": args.text}
     elif args.command == "item":
         overrides, result = write_item(root, current, args, on)
+    elif args.command == "progress-sync":
+        overrides, result = write_progress_sync(root, current, args)
+        if overrides is None:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1
     elif args.command == "review-add":
         result, reviews_changed = write_review_add(current, reviews, args, on), True
     elif args.command == "review-settle":
@@ -1959,6 +1993,9 @@ def main(argv=None):
     item_cmd.add_argument("--note", required=True)
     item_cmd.add_argument("--evidence", action="append", default=[])
     item_cmd.add_argument("--on", type=date.fromisoformat)
+    sync_cmd = commands.add_parser("progress-sync", help="add new coverage items as untaught without deleting orphaned entries")
+    sync_cmd.add_argument("course_id")
+    sync_cmd.add_argument("--on", type=date.fromisoformat)
     adding = commands.add_parser("review-add", help="open a review; --merge adds criteria to an open one instead")
     adding.add_argument("review_id")
     adding.add_argument("--course", required=True)

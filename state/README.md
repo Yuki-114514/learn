@@ -125,6 +125,7 @@ render 只改变视图日期和生成的 MEMORY，不改变学习等级。`rende
 | `course <课> [--unit] [--summary] [--next] [--status S] [--role R] [--focus]` | 改看板三格、课程状态（如 `paused`/`active`/`archived`）或角色；`--focus` 设为本场焦点（暂停/归档的课需同时或先改回非暂停状态） |
 | `objective <文字>` | 改全局旁注 |
 | `item <课> <知识点> --state S --note N [--level L] [--evidence 日志]` | 改一条 progress；不给 `--level` 时保留原等级，`--level none` 清空 |
+| `progress-sync <课>` | 扫描 `curriculum/<课>/coverage/*.md` 新增的非 context 条目并自动补齐为 `untaught`，刷新状态页与 `MEMORY.md`；孤立条目只报告不静默删除证据 |
 | `review-add <id> --course C --target T --kind K --priority P --due D --criterion ID=目标 --evidence 日志 --context 摘要` | 开一个复习项；该课开放项到上限（8）时拒绝，改用 `--merge` 把 criterion 并入已有项 |
 | `review-settle <id> <criterion> --condition C --support S --result R --evidence 日志 [--close] [--next-due D]` | 结算一次作答并开始新周期；关掉最后一条即完成；同时记一条作答 |
 | `review-defer <id> --to D --reason R --evidence 日志` | 延期；暂停课程的项拒绝 |
