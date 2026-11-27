@@ -846,6 +846,35 @@ class WriterTests(WorkspaceCase):
         self.assertIn("【近期截止】", res2.stdout)
         self.assertIn("[linear-algebra] HW1", res2.stdout)
 
+    def test_panel_render_html_start_and_close_escapes_script_close_and_rejects_escape(self):
+        # Start panel rendered to output/start-panel.html with custom tasks and </script> payload.
+        extra = json.dumps({"tasks": {"standard": ["防注入 </script> 测试"]}, "default_tier": "deep"}, ensure_ascii=False)
+        res = self.cli("panel", "--at", f"{ON}T12:00:00Z", "--render-html", "start",
+                       "--extra-json", extra, "--out", "output/start-panel.html")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        out_path = self.root / "output/start-panel.html"
+        self.assertTrue(out_path.is_file())
+        html = out_path.read_text(encoding="utf-8")
+        self.assertNotIn("/*DATA*/null", html)
+        self.assertIn(r"防注入 <\/script> 测试", html)
+        self.assertNotIn("防注入 </script> 测试", html)
+        # Close panel rendered to stdout cleanly.
+        close_extra = json.dumps({"candidates": [{"course": "Algorithms", "course_id": "algorithms-princeton",
+                                                  "label": "路径压缩", "kind": "lecture"}]}, ensure_ascii=False)
+        res_close = self.cli("panel", "--at", f"{ON}T12:00:00Z", "--render-html", "close", "--extra-json", close_extra)
+        self.assertEqual(res_close.returncode, 0, res_close.stdout + res_close.stderr)
+        self.assertIn("路径压缩", res_close.stdout)
+        self.assertNotIn("/*DATA*/null", res_close.stdout)
+        # Path escape and invalid JSON are rejected without Traceback.
+        for bad_args in (
+            ("panel", "--render-html", "start", "--out", "../escape.html"),
+            ("panel", "--render-html", "start", "--extra-json", "{bad"),
+            ("panel", "--out", "output/x.html"),
+        ):
+            bad = self.cli(*bad_args)
+            self.assertNotEqual(bad.returncode, 0, bad_args)
+            self.assertNotIn("Traceback", bad.stdout + bad.stderr)
+
 
 class ResumeTests(WorkspaceCase):
     def invoke(self, *args):

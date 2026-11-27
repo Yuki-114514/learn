@@ -1580,6 +1580,59 @@ def format_panel_text(facts):
     return "\n".join(lines) + "\n"
 
 
+def render_panel_html(root, kind, facts, extra=None):
+    """Safely inject panel JSON into system/{start,close}-panel.html (escaping </script>)."""
+    template_ref = f"system/{kind}-panel.html"
+    template_path = Path(root) / template_ref
+    if not template_path.is_file():
+        template_path = ROOT / template_ref
+    if not template_path.is_file():
+        raise ValueError(f"panel template not found: {template_ref}")
+    template = template_path.read_text(encoding="utf-8")
+    marker = "/*DATA*/null"
+    if template.count(marker) != 1:
+        raise ValueError(f"{template_ref}: expected exactly one {marker} placeholder")
+    payload = dict(facts)
+    if kind == "start":
+        focus = payload.get("focus_course")
+        payload.setdefault("default_tier", (payload.get("last_tier") or {}).get(focus) or "standard")
+        if "tasks" not in payload:
+            courses = payload.get("courses") or []
+            focus_entry = next((c for c in courses if c["course_id"] == focus), courses[0] if courses else None)
+            next_text = f"{focus_entry['course_id']}：{focus_entry['next_action']}" if focus_entry else "先接入第一门课程"
+            payload["tasks"] = {
+                "light": [f"预览地图 / 轻量快问（{next_text}）"],
+                "standard": [f"继续主线（{next_text}）"],
+                "deep": [f"冷测或独立迁移（{next_text}）"],
+                "delegate": ["由教师整理资料、出模拟卷或更新清单"],
+            }
+    else:
+        if "candidates" not in payload:
+            payload["candidates"] = [
+                {"course": c["course_id"], "course_id": c["course_id"], "label": c["next_action"], "kind": "lecture"}
+                for c in (payload.get("courses") or [])
+            ]
+    if extra is not None:
+        if not isinstance(extra, dict):
+            raise ValueError("--extra-json must decode to a JSON object")
+        payload.update(extra)
+    serialized = json.dumps(payload, ensure_ascii=False)
+    serialized = serialized.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return template.replace(marker, serialized, 1)
+
+
+def _safe_output_path(root, out_ref):
+    relative = Path(out_ref)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError(f"--out must be a workspace-relative path without '..': {out_ref}")
+    root_resolved = Path(root).resolve()
+    target = (root_resolved / relative).resolve()
+    if not target.is_relative_to(root_resolved):
+        raise ValueError(f"--out escapes workspace: {out_ref}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
+
+
 def criteria_from(texts):
     criteria = []
     for text in texts:
@@ -2036,6 +2089,10 @@ def main(argv=None):
     paneling.add_argument("--at", type=parse_iso_datetime)
     paneling.add_argument("--format", choices=("json", "text"), default="json",
                           help="output JSON (default) or numbered plain-text menu for CLI agents")
+    paneling.add_argument("--render-html", choices=("start", "close"),
+                          help="render system/start-panel.html or system/close-panel.html with live data")
+    paneling.add_argument("--extra-json", help="optional JSON object merged into rendered HTML DATA (e.g. tasks/candidates)")
+    paneling.add_argument("--out", help="workspace-relative file path to write rendered HTML (default: stdout)")
     course_cmd = commands.add_parser("course", help="rewrite a course's dashboard cells, status or role; --focus makes it the session focus")
     course_cmd.add_argument("course_id")
     for flag in COURSE_CELLS:
@@ -2172,6 +2229,24 @@ def main(argv=None):
         if at.tzinfo is None:
             at = at.replace(tzinfo=ZoneInfo(current["timezone"]))
         result = panel(args.root, current, reviews, at)
+        if args.render_html:
+            extra = None
+            if args.extra_json is not None:
+                try:
+                    extra = json.loads(args.extra_json)
+                except ValueError as exc:
+                    raise ValueError(f"invalid --extra-json: {exc}") from exc
+            html = render_panel_html(args.root, args.render_html, result, extra=extra)
+            if args.out:
+                dest = _safe_output_path(args.root, args.out)
+                write_text(dest, html)
+                print(json.dumps({"ok": True, "rendered": args.render_html, "out": args.out,
+                                  "bytes": len(html.encode("utf-8"))}, ensure_ascii=False, indent=2))
+            else:
+                print(html, end="")
+            return 0
+        if args.out or args.extra_json is not None:
+            raise ValueError("--out and --extra-json require --render-html start|close")
         if args.format == "text":
             print(format_panel_text(result), end="")
             return 0
