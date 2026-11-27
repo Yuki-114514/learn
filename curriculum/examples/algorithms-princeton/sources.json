@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "course_id": "algorithms-princeton",
+  "updated_at": "2026-01-01T00:00:00Z",
+  "platform": null,
+  "channels": {},
+  "items": [
+    {
+      "id": "repo:algs4",
+      "title": "algs4 (kevin-wayne/algs4)",
+      "category": "参考资料",
+      "status": "reference",
+      "origin": {
+        "kind": "repo",
+        "url": "https://github.com/kevin-wayne/algs4.git"
+      },
+      "note": "独立 git 仓库；学习者克隆至 algorithms/algs4 后可改为 active 并补充 path"
+    },
+    {
+      "id": "url:percolation-official",
+      "title": "Percolation 官方作业说明",
+      "category": "作业",
+      "status": "active",
+      "origin": {
+        "kind": "url",
+        "url": "https://coursera.cs.princeton.edu/algs4/assignments/percolation/specification.php"
+      }
+    },
+    {
+      "id": "url:princeton-lectures",
+      "title": "Princeton Algorithms 官方讲义总览",
+      "category": "讲义",
+      "status": "reference",
+      "origin": {
+        "kind": "url",
+        "url": "https://algs4.cs.princeton.edu/lectures/"
+      }
+    }
+  ]
+}

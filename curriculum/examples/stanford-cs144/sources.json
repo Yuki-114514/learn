@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "course_id": "stanford-cs144",
+  "updated_at": "2026-01-01T00:00:00Z",
+  "platform": null,
+  "channels": {},
+  "items": [
+    {
+      "id": "repo:minnow",
+      "title": "minnow starter (cs144/minnow)",
+      "category": "作业",
+      "status": "reference",
+      "origin": {
+        "kind": "repo",
+        "url": "https://github.com/cs144/minnow"
+      },
+      "note": "独立 git 仓库；学习者克隆至 cs144/minnow 后可改为 active 并补充 path"
+    },
+    {
+      "id": "url:check0",
+      "title": "Checkpoint 0 handout",
+      "category": "作业",
+      "status": "active",
+      "origin": {
+        "kind": "url",
+        "url": "https://cs144.github.io/assignments/check0.pdf"
+      }
+    }
+  ]
+}

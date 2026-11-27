@@ -190,6 +190,19 @@ class MaterialsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue((self.root / "materials" / "_sync" / "sync.lock").exists())
 
+    def test_example_manifests_validate_cleanly(self):
+        examples = sorted((ROOT / "curriculum" / "examples").glob("*/sources.json"))
+        self.assertEqual(
+            [p.parent.name for p in examples],
+            ["algorithms-princeton", "engineering-workflow", "obsidian", "stanford-cs144"],
+        )
+        for path in examples:
+            cid = path.parent.name
+            manifest = M.read_json(path)
+            self.assertNotIn("canvas", manifest)
+            self.assertNotIn("goodnotes", manifest)
+            self.assertEqual(M.validate(ROOT, cid, manifest), ([], []))
+
 
 if __name__ == "__main__":
     unittest.main()
