@@ -735,6 +735,8 @@ SUPPORT = ("none", "light", "heavy", "given")
 RESULTS = ("correct", "slip", "wrong")
 TIERS = ("light", "standard", "deep", "delegate")
 COURSE_CELLS = {"unit": "current_unit", "summary": "mastery_summary", "next": "next_action"}
+COURSE_ROLES = ("primary", "secondary", "semester", "independent", "tooling")
+COURSE_STATUSES = ("onboarding", "planned", "ready", "active", "paused", "maintenance", "completed", "archived")
 
 
 def cell(value):
@@ -1527,14 +1529,163 @@ def frozen_guard(command, course):
 def write_course(current, args):
     course = course_of(current, args.course_id)
     cells = {field: getattr(args, flag) for flag, field in COURSE_CELLS.items() if getattr(args, flag) is not None}
-    if not cells and not args.focus:
-        raise ValueError("course: give --unit, --summary, --next or --focus")
-    if args.focus and course["status"] in ("paused", "archived"):
-        raise ValueError(f"course: {args.course_id} is {course['status']}; change its status first (PROTOCOL §9)")
+    meta = {}
+    if getattr(args, "status", None) is not None:
+        meta["status"] = args.status
+    if getattr(args, "role", None) is not None:
+        meta["role"] = args.role
+    if not cells and not meta and not args.focus:
+        raise ValueError("course: give --unit, --summary, --next, --status, --role or --focus")
+    resulting_status = meta.get("status", course["status"])
+    if args.focus and resulting_status in ("paused", "archived"):
+        raise ValueError(f"course: {args.course_id} is {resulting_status}; change its status first (PROTOCOL §9)")
     course.update(cells)
+    course.update(meta)
+    if "role" in meta:
+        if meta["role"] in ("primary", "secondary"):
+            current["cadence"].setdefault(
+                args.course_id,
+                {"used": 0, "quota": 2 if meta["role"] == "primary" else 1},
+            )
+        else:
+            current["cadence"].pop(args.course_id, None)
     if args.focus:
         current["focus_course"] = args.course_id
-    return {"course": args.course_id, "updated": sorted(cells) + (["focus_course"] if args.focus else [])}
+    updated = sorted(list(cells) + list(meta)) + (["focus_course"] if args.focus else [])
+    return {"course": args.course_id, "updated": updated}
+
+
+def write_course_add(root, current, args, on):
+    """Register a new course from scratch (--scaffold), an existing contract, or a bundled example (--from-example)."""
+    root = Path(root)
+    cid = args.course_id
+    if not valid_course_id(cid) or cid in ("templates", "examples"):
+        raise ValueError(f"course-add: invalid or reserved course ID: {cid!r}")
+    if any(c["course_id"] == cid for c in current["courses"]):
+        raise ValueError(f"course-add: course already registered: {cid}")
+    if args.role in ("primary", "secondary") and any(c["role"] == args.role for c in current["courses"]):
+        raise ValueError(f"course-add: a {args.role} course already exists; change its role first")
+    if args.scaffold and args.from_example:
+        raise ValueError("course-add: --scaffold and --from-example cannot be combined")
+    src_example = None
+    if args.from_example:
+        if not valid_course_id(args.from_example):
+            raise ValueError(f"course-add: invalid --from-example ID: {args.from_example!r}")
+        src_example = root / "curriculum/examples" / args.from_example
+        if not (src_example / "COURSE.md").is_file():
+            src_example = ROOT / "curriculum/examples" / args.from_example
+        if not (src_example / "COURSE.md").is_file():
+            raise ValueError(f"course-add: unknown example course: {args.from_example}")
+    contract_ref = f"curriculum/{cid}/COURSE.md"
+    course_dir = root / "curriculum" / cid
+    if not args.scaffold and not args.from_example and not (root / contract_ref).is_file():
+        raise ValueError(
+            f"course-add: {contract_ref} not found; pass --scaffold to create a starter contract or --from-example <id>"
+        )
+    status = args.status
+    if status is None:
+        if args.from_example:
+            status = "ready" if args.role in ("tooling", "independent", "semester") else "active"
+        else:
+            status = "ready" if args.role == "tooling" else "onboarding"
+    # Materialize files only after all upfront validation checks succeed.
+    if args.from_example:
+        if not course_dir.exists():
+            shutil.copytree(src_example, course_dir)
+        sources_path = course_dir / "sources.json"
+        if sources_path.is_file():
+            manifest = read_json(sources_path)
+            if manifest.get("course_id") != cid:
+                manifest["course_id"] = cid
+                write_json(sources_path, manifest)
+    elif args.scaffold:
+        course_dir.mkdir(parents=True, exist_ok=True)
+        contract_path = root / contract_ref
+        if not contract_path.exists():
+            tmpl = root / "curriculum/templates/COURSE.md"
+            if tmpl.is_file():
+                body = tmpl.read_text(encoding="utf-8")
+                body = body.replace("<Course Name>", args.title or cid)
+                body = body.replace("<short-kebab-id>", cid)
+                body = body.replace("<planned | ready | active | maintenance | completed | archived>", status)
+            else:
+                body = (
+                    f"# {args.title or cid}\n\n"
+                    f"## Identity\n\n"
+                    f"- Course ID: `{cid}`\n"
+                    f"- Scheduling role: `{args.role}`\n"
+                    f"- Contract state: {status}\n"
+                    f"- Local materials: `materials/{cid}/`\n"
+                )
+            if args.role == "tooling" and "Scheduling role:" not in body:
+                body = body.replace(f"- Course ID: `{cid}`", f"- Course ID: `{cid}`\n- Scheduling role: `tooling`", 1)
+            write_text(contract_path, body)
+        sources_path = course_dir / "sources.json"
+        if not sources_path.exists():
+            write_json(sources_path, {
+                "schema": 1,
+                "course_id": cid,
+                "updated_at": f"{on}T00:00:00Z",
+                "platform": None,
+                "channels": {},
+                "items": [],
+            })
+    contract_text = (root / contract_ref).read_text(encoding="utf-8")
+    parsed_title, _, materials = _parse_contract_meta(contract_text, cid)
+    title = args.title or parsed_title
+    entry = {
+        "course_id": cid,
+        "role": args.role,
+        "status": status,
+        "current_unit": args.unit or ("工具能力清单" if args.role == "tooling" else "待起点诊断"),
+        "mastery_summary": args.summary or "新接入课程，尚未记录学习证据",
+        "next_action": args.next or ("按需开启短会话完成工具清单验收" if args.role == "tooling"
+                                     else "按 course-onboarding 核验官方来源并完成起点诊断"),
+        "contract": contract_ref,
+    }
+    overrides = {}
+    if args.role == "tooling":
+        entry["confirmed_note_count"] = 0
+    else:
+        evidence_ref = f"learning-log/{cid}/evidence.md"
+        ev_path = root / evidence_ref
+        ev_path.parent.mkdir(parents=True, exist_ok=True)
+        if not ev_path.exists():
+            write_text(ev_path, f"# {cid} Evidence Index\n\n")
+        entry["evidence"] = evidence_ref
+    if args.with_baseline or (args.from_example == "engineering-workflow" and args.role == "independent"):
+        details_ref = f"state/details/{cid}.md"
+        det_path = root / details_ref
+        det_path.parent.mkdir(parents=True, exist_ok=True)
+        if not det_path.exists():
+            write_text(det_path, f"# {cid} — 能力轨道状态\n\n- Baseline: `pending`\n")
+        entry["details"] = details_ref
+        entry["baseline"] = "pending"
+        entry["consecutive_coding_sessions_without_evidence"] = 0
+    cov_dir = course_dir / "coverage"
+    if (cov_dir / "index.md").is_file():
+        module_files = sorted(p for p in cov_dir.glob("*.md") if p.name != "index.md")
+        if module_files:
+            first_mod = module_files[0]
+            if not args.unit:
+                entry["current_unit"] = first_mod.stem
+            entry["coverage_index"] = f"curriculum/{cid}/coverage/index.md"
+            entry["coverage_current"] = f"curriculum/{cid}/coverage/{first_mod.name}"
+            entry["status_detail"] = f"state/details/{cid}-status.md"
+            entry["progress"] = f"state/progress/{cid}.json"
+            progress = _build_initial_progress(root, entry)
+            overrides[cid] = progress
+            (root / entry["progress"]).parent.mkdir(parents=True, exist_ok=True)
+            (root / entry["status_detail"]).parent.mkdir(parents=True, exist_ok=True)
+            write_json(root / entry["progress"], progress)
+            write_text(root / entry["status_detail"], render_status(entry, progress, current_ids(root, entry)))
+    current["courses"].append(entry)
+    if args.role in ("primary", "secondary"):
+        current["cadence"][cid] = {"used": 0, "quota": 2 if args.role == "primary" else 1}
+    if args.focus or current["focus_course"] is None:
+        current["focus_course"] = cid
+    _ensure_registry_row(root, cid, title, contract_ref, materials, status)
+    return overrides, {"course": cid, "role": args.role, "status": status, "focus_course": current["focus_course"]}
 
 
 def write_item(root, current, args, on):
@@ -1686,7 +1837,7 @@ def write_session(root, current, args, now):
     return {"event": "end", "session_id": args.session_id, "at": stamp, "log": args.log}, True
 
 
-WRITERS = ("course", "objective", "item", "review-add", "review-settle", "review-defer", "attempt", "session")
+WRITERS = ("course", "course-add", "objective", "item", "review-add", "review-settle", "review-defer", "attempt", "session")
 
 
 def run_writer(args, current, reviews, today):
@@ -1696,6 +1847,8 @@ def run_writer(args, current, reviews, today):
     overrides, reviews_changed, journal, changes_state = None, False, None, True
     if args.command == "course":
         result = write_course(current, args)
+    elif args.command == "course-add":
+        overrides, result = write_course_add(root, current, args, on)
     elif args.command == "objective":
         current["objective"] = args.text
         result = {"objective": args.text}
@@ -1776,11 +1929,26 @@ def main(argv=None):
     measuring.add_argument("--course")
     paneling = commands.add_parser("panel", help="read-only facts for the session-start panel")
     paneling.add_argument("--at", type=parse_iso_datetime)
-    course_cmd = commands.add_parser("course", help="rewrite a course's dashboard cells; --focus makes it the session focus")
+    course_cmd = commands.add_parser("course", help="rewrite a course's dashboard cells, status or role; --focus makes it the session focus")
     course_cmd.add_argument("course_id")
     for flag in COURSE_CELLS:
         course_cmd.add_argument(f"--{flag}")
+    course_cmd.add_argument("--status", choices=COURSE_STATUSES)
+    course_cmd.add_argument("--role", choices=COURSE_ROLES)
     course_cmd.add_argument("--focus", action="store_true")
+    course_add_cmd = commands.add_parser("course-add", help="register a new course (scaffold from template or copy from curriculum/examples/)")
+    course_add_cmd.add_argument("course_id")
+    course_add_cmd.add_argument("--role", required=True, choices=COURSE_ROLES)
+    course_add_cmd.add_argument("--status", choices=("onboarding", "planned", "ready", "active"))
+    course_add_cmd.add_argument("--title")
+    course_add_cmd.add_argument("--unit")
+    course_add_cmd.add_argument("--summary")
+    course_add_cmd.add_argument("--next")
+    course_add_cmd.add_argument("--scaffold", action="store_true", help="create starter COURSE.md and sources.json")
+    course_add_cmd.add_argument("--from-example", help="copy bundled example from curriculum/examples/<id>/")
+    course_add_cmd.add_argument("--with-baseline", action="store_true", help="enable capability-track baseline and anti-starvation fields")
+    course_add_cmd.add_argument("--focus", action="store_true")
+    course_add_cmd.add_argument("--on", type=date.fromisoformat)
     objective_cmd = commands.add_parser("objective", help="rewrite the global objective note")
     objective_cmd.add_argument("text")
     item_cmd = commands.add_parser("item", help="rewrite one progress item; the level is kept unless --level is given")

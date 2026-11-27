@@ -1165,6 +1165,48 @@ class InitTests(WorkspaceCase):
             self.assertNotIn("Traceback", output)
             self.assertEqual(snapshot(self.root), before)
 
+    def test_course_add_scaffold_from_example_and_lifecycle_transitions(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        # Add own course via --scaffold on a zero-course workspace -> auto-focuses it.
+        added = self.cli("course-add", "linear-algebra", "--role", "primary", "--status", "onboarding",
+                         "--title", "Linear Algebra", "--scaffold", "--on", ON)
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        payload = json.loads(added.stdout)
+        self.assertEqual((payload["course"], payload["focus_course"]), ("linear-algebra", "linear-algebra"))
+        self.assertTrue((self.root / "curriculum/linear-algebra/COURSE.md").is_file())
+        self.assertTrue((self.root / "curriculum/linear-algebra/sources.json").is_file())
+        self.assertIn("`linear-algebra`", (self.root / "curriculum/registry.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+        # Add an example course and a custom capability track with baseline.
+        obs = self.cli("course-add", "obsidian", "--role", "tooling", "--from-example", "obsidian", "--on", ON)
+        self.assertEqual(obs.returncode, 0, obs.stdout + obs.stderr)
+        eng = self.cli("course-add", "my-practice", "--role", "independent", "--scaffold", "--with-baseline", "--on", ON)
+        self.assertEqual(eng.returncode, 0, eng.stdout + eng.stderr)
+        self.assertIn("- Capability track (my-practice):", (self.root / "MEMORY.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+        # Reject duplicate course_id and second primary without touching disk.
+        before = snapshot(self.root)
+        for bad_args in (
+            ("course-add", "linear-algebra", "--role", "semester", "--scaffold"),
+            ("course-add", "another-primary", "--role", "primary", "--scaffold"),
+            ("course-add", "templates", "--role", "semester", "--scaffold"),
+        ):
+            res = self.cli(*bad_args)
+            self.assertNotEqual(res.returncode, 0, bad_args)
+            self.assertEqual(snapshot(self.root), before)
+        # Pause -> resume with --focus -> change role & archive lifecycle.
+        self.assertEqual(self.cli("course", "linear-algebra", "--status", "paused").returncode, 0)
+        self.assertIn("暂停：`linear-algebra`。", (self.root / "MEMORY.md").read_text(encoding="utf-8"))
+        self.assertNotEqual(self.cli("course", "linear-algebra", "--focus").returncode, 0)
+        resumed = self.cli("course", "linear-algebra", "--status", "active", "--focus")
+        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+        archived = self.cli("course", "linear-algebra", "--role", "semester", "--status", "archived")
+        self.assertEqual(archived.returncode, 0, archived.stdout + archived.stderr)
+        cur = json.loads((self.root / "state/current.json").read_text(encoding="utf-8"))
+        self.assertNotIn("linear-algebra", cur["cadence"])
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
