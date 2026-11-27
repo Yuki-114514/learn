@@ -1,0 +1,463 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "review_id": "rv.demo.alg.q1",
+      "course": "algorithms-princeton",
+      "kind": "repair",
+      "priority": "high",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-13",
+      "first_due_on": "2026-01-13",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "weighting-height",
+          "target": "独立说明按树大小合并为何使每次深度增加至少翻倍树规模"
+        }
+      ],
+      "next_criterion_id": "weighting-height",
+      "must_next_session": false,
+      "target": "加权 Quick-Union 树高上界论证",
+      "context": "示例修复项：演示高优先级逾期修复的调度顺序"
+    },
+    {
+      "review_id": "rv.demo.alg.q2",
+      "course": "algorithms-princeton",
+      "kind": "weave",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-14",
+      "first_due_on": "2026-01-14",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "pc-invariant",
+          "target": "说明路径压缩重定向父链接为何不改变连通分量语义"
+        }
+      ],
+      "next_criterion_id": "pc-invariant",
+      "must_next_session": false,
+      "target": "路径压缩不变量与正确性编织",
+      "context": "示例编织项：连接路径改动与等价类语义"
+    },
+    {
+      "review_id": "rv.demo.alg.q3",
+      "course": "algorithms-princeton",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-15",
+      "first_due_on": "2026-01-15",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "qf-quadratic",
+          "target": "解释 N 次 union 为何导致 Quick-Find 总体二次时间成本"
+        }
+      ],
+      "next_criterion_id": "qf-quadratic",
+      "must_next_session": false,
+      "target": "Quick-Find 总体二次复杂度保持",
+      "context": "示例当日到期项：触发积压预算 2"
+    },
+    {
+      "review_id": "rv.demo.alg.q4",
+      "course": "algorithms-princeton",
+      "kind": "retention",
+      "priority": "low",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-18",
+      "first_due_on": "2026-01-18",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-14",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "qu-tall-tree",
+          "target": "构造一个使未加权 Quick-Union 退化为线性链的合并序列"
+        }
+      ],
+      "next_criterion_id": "qu-tall-tree",
+      "must_next_session": false,
+      "target": "未加权 Quick-Union 最坏树形构造",
+      "context": "示例未来排期项"
+    },
+    {
+      "review_id": "rv.demo.alg.q5",
+      "course": "algorithms-princeton",
+      "kind": "weave",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-20",
+      "first_due_on": "2026-01-20",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-14",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "percolation-model",
+          "target": "连接网格建模、虚拟边界节点与蒙特卡洛规模估计"
+        }
+      ],
+      "next_criterion_id": "percolation-model",
+      "must_next_session": false,
+      "target": "渗流应用综合编织",
+      "context": "示例未来排期项"
+    },
+    {
+      "review_id": "rv.demo.alg.done1",
+      "course": "algorithms-princeton",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "completed",
+      "due_on": "2026-01-10",
+      "first_due_on": "2026-01-10",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-10",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [],
+      "next_criterion_id": null,
+      "must_next_session": false,
+      "target": "动态连通性等价关系定义",
+      "context": "示例已完成项：用于验证已完成条目不会回流"
+    },
+    {
+      "review_id": "rv.demo.cs144.commit",
+      "course": "stanford-cs144",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-15",
+      "first_due_on": "2026-01-15",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-13",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "capacity-vs-total",
+          "target": "在容量为 1 的场景下区分当前缓冲容量与累计传输总字节数"
+        }
+      ],
+      "next_criterion_id": "capacity-vs-total",
+      "must_next_session": true,
+      "target": "ByteStream 容量与累计流长度区分",
+      "context": "示例下次必测承诺项：只在 CS144 会话中生效"
+    },
+    {
+      "review_id": "rv.demo.cs144.deferred_high",
+      "course": "stanford-cs144",
+      "kind": "repair",
+      "priority": "high",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-15",
+      "first_due_on": "2026-01-12",
+      "defer_count": 1,
+      "deferrals": [
+        {
+          "recorded_on": "2026-01-12",
+          "previous_due_on": "2026-01-12",
+          "due_on": "2026-01-15",
+          "reason": "先完成前置环境验证",
+          "evidence_path": "learning-log/demo/2026-01-14-sample-session.md"
+        }
+      ],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "fd-layer",
+          "target": "区分 OS stream socket 接口与底层不可靠 datagram 职责边界"
+        }
+      ],
+      "next_criterion_id": "fd-layer",
+      "must_next_session": false,
+      "target": "Socket 抽象与底层数据报分层理由",
+      "context": "示例已延期的高优先级修复项"
+    },
+    {
+      "review_id": "rv.demo.cs144.parent",
+      "course": "stanford-cs144",
+      "kind": "weave",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-14",
+      "first_due_on": "2026-01-14",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "buffer-invariant",
+          "target": "独立推导并追踪 bytes_buffered 与 available_capacity 不变量"
+        }
+      ],
+      "delegated_criteria": [
+        {
+          "review_id": "rv.demo.cs144.child",
+          "criterion_id": "ownership"
+        }
+      ],
+      "next_criterion_id": "buffer-invariant",
+      "must_next_session": false,
+      "target": "ByteStream 生命周期与表示约束编织",
+      "context": "示例父项：ownership 准则已转交子项"
+    },
+    {
+      "review_id": "rv.demo.cs144.child",
+      "course": "stanford-cs144",
+      "kind": "repair",
+      "priority": "high",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-14",
+      "first_due_on": "2026-01-14",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "ownership",
+          "target": "解释 std::string_view 非拥有视图的生命周期与连续性约束"
+        }
+      ],
+      "next_criterion_id": "ownership",
+      "must_next_session": false,
+      "target": "std::string_view 非拥有视图约束",
+      "context": "示例子项：承接父项转交的 ownership 准则"
+    },
+    {
+      "review_id": "rv.demo.cs144.q5",
+      "course": "stanford-cs144",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-19",
+      "first_due_on": "2026-01-19",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-14",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "eof-loop",
+          "target": "说明为何一次 read 不能保证读完整 HTTP 响应并写出循环终止条件"
+        }
+      ],
+      "next_criterion_id": "eof-loop",
+      "must_next_session": false,
+      "target": "流式读取循环与 EOF 判定",
+      "context": "示例未来排期项"
+    },
+    {
+      "review_id": "rv.demo.cs144.q6",
+      "course": "stanford-cs144",
+      "kind": "retention",
+      "priority": "low",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "open",
+      "due_on": "2026-01-21",
+      "first_due_on": "2026-01-21",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-14",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "close-vs-finished",
+          "target": "区分 close 与 is_finished 在缓冲区非空时的状态差异"
+        }
+      ],
+      "next_criterion_id": "close-vs-finished",
+      "must_next_session": false,
+      "target": "关闭输入与流结束状态区分",
+      "context": "示例未来排期项"
+    },
+    {
+      "review_id": "rv.demo.cs144.done1",
+      "course": "stanford-cs144",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "completed",
+      "due_on": "2026-01-11",
+      "first_due_on": "2026-01-11",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-11",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [],
+      "next_criterion_id": null,
+      "must_next_session": false,
+      "target": "主机名、IP 与端口号角色区分",
+      "context": "示例已完成项"
+    },
+    {
+      "review_id": "rv.demo.cs144.done2",
+      "course": "stanford-cs144",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "question",
+      "carrier": null,
+      "lifecycle": "completed",
+      "due_on": "2026-01-12",
+      "first_due_on": "2026-01-12",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [],
+      "next_criterion_id": null,
+      "must_next_session": false,
+      "target": "HTTP/1.1 请求头与终止空行格式",
+      "context": "示例已完成项"
+    },
+    {
+      "review_id": "rv.demo.eng.obs1",
+      "course": "engineering-workflow",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "observation",
+      "carrier": "uf-edit",
+      "lifecycle": "open",
+      "due_on": "2026-01-14",
+      "first_due_on": "2026-01-14",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "predict-before-run",
+          "target": "修改实现前主动说出预期行为与验证入口"
+        }
+      ],
+      "next_criterion_id": "predict-before-run",
+      "must_next_session": false,
+      "target": "修改前预测与验证习惯（观察项）",
+      "context": "示例观察项：需要真实 uf-edit 载体，不占问答预算"
+    },
+    {
+      "review_id": "rv.demo.eng.obs2",
+      "course": "engineering-workflow",
+      "kind": "retention",
+      "priority": "normal",
+      "mode": "observation",
+      "carrier": "code-change",
+      "lifecycle": "open",
+      "due_on": "2026-01-14",
+      "first_due_on": "2026-01-14",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-12",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "inspect-diff",
+          "target": "改动代码后主动检查 diff 核对修改范围"
+        }
+      ],
+      "next_criterion_id": "inspect-diff",
+      "must_next_session": false,
+      "target": "改动后主动核对 diff（观察项）",
+      "context": "示例观察项：需要真实 code-change 载体"
+    },
+    {
+      "review_id": "rv.demo.eng.obs3",
+      "course": "engineering-workflow",
+      "kind": "weave",
+      "priority": "normal",
+      "mode": "observation",
+      "carrier": "semantic-change",
+      "lifecycle": "open",
+      "due_on": "2026-01-15",
+      "first_due_on": "2026-01-15",
+      "defer_count": 0,
+      "deferrals": [],
+      "last_evidence_on": "2026-01-13",
+      "evidence_paths": [
+        "learning-log/demo/2026-01-14-sample-session.md"
+      ],
+      "remaining_criteria": [
+        {
+          "criterion_id": "check-callers",
+          "target": "改变函数语义前主动追踪所有调用点"
+        }
+      ],
+      "next_criterion_id": "check-callers",
+      "must_next_session": false,
+      "target": "改语义前追踪调用点（观察项）",
+      "context": "示例观察项：需要真实 semantic-change 载体"
+    }
+  ]
+}

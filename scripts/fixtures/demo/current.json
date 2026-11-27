@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "focus_course": "algorithms-princeton",
+  "objective": "示例工作区：练习动态连通性与可靠字节流，演示复习调度与状态校验",
+  "timezone": "UTC",
+  "view_date": "2026-01-15",
+  "last_learning_update": "2026-01-14",
+  "cadence": {
+    "algorithms-princeton": {
+      "used": 1,
+      "quota": 2
+    },
+    "stanford-cs144": {
+      "used": 1,
+      "quota": 1
+    }
+  },
+  "courses": [
+    {
+      "course_id": "algorithms-princeton",
+      "role": "primary",
+      "status": "active",
+      "current_unit": "alg-p1.m01 Union-Find",
+      "mastery_summary": "已接触 Quick-Find 与 Quick-Union（演示状态）",
+      "next_action": "完成加权 Quick-Union 树高论证后再做路径压缩",
+      "contract": "curriculum/algorithms-princeton/COURSE.md",
+      "coverage_index": "curriculum/algorithms-princeton/coverage/index.md",
+      "coverage_current": "curriculum/algorithms-princeton/coverage/alg-p1.m01.md",
+      "status_detail": "state/details/algorithms-princeton-status.md",
+      "progress": "state/progress/algorithms-princeton.json",
+      "evidence": "learning-log/algorithms-princeton/evidence.md"
+    },
+    {
+      "course_id": "stanford-cs144",
+      "role": "secondary",
+      "status": "active",
+      "current_unit": "stanford-cs144.check0 ByteStream",
+      "mastery_summary": "区分可靠字节流与尽力交付数据报（演示状态）",
+      "next_action": "完成 ByteStream 容量边界追踪与项目启动门控",
+      "contract": "curriculum/stanford-cs144/COURSE.md",
+      "coverage_index": "curriculum/stanford-cs144/coverage/index.md",
+      "coverage_current": "curriculum/stanford-cs144/coverage/stanford-cs144.check0.md",
+      "status_detail": "state/details/stanford-cs144-status.md",
+      "progress": "state/progress/stanford-cs144.json",
+      "evidence": "learning-log/stanford-cs144/evidence.md"
+    },
+    {
+      "course_id": "engineering-workflow",
+      "role": "independent",
+      "status": "ready",
+      "current_unit": "Stage 0 Read-only navigation",
+      "mastery_summary": "示例工程能力轨道，基线待执行",
+      "next_action": "在下一次实质代码会话开始前执行只读基线诊断",
+      "contract": "curriculum/engineering-workflow/COURSE.md",
+      "evidence": "learning-log/engineering-workflow/evidence.md",
+      "details": "state/details/engineering-workflow.md",
+      "baseline": "pending",
+      "consecutive_coding_sessions_without_evidence": 0
+    },
+    {
+      "course_id": "obsidian",
+      "role": "tooling",
+      "status": "ready",
+      "current_unit": "ob.01-ob.08 工具清单",
+      "mastery_summary": "示例笔记工具轨道，0 篇已确认笔记",
+      "next_action": "按需开启短会话完成基础检索验收",
+      "contract": "curriculum/obsidian/COURSE.md",
+      "confirmed_note_count": 0
+    }
+  ],
+  "project_gates": [
+    {
+      "course": "algorithms-princeton",
+      "project": "alg-p1.percolation",
+      "state": "not-started",
+      "blocker": "先完成 alg-p1.m01 核心概念与迁移验证"
+    },
+    {
+      "course": "stanford-cs144",
+      "project": "check0.bytestream",
+      "state": "recheck-required",
+      "blocker": "完成容量为 1 的超长流独立迁移验证"
+    }
+  ],
+  "recent_logs": [
+    "learning-log/demo/2026-01-14-sample-session.md"
+  ],
+  "misconceptions_detail": "state/details/misconceptions.md",
+  "decisions": "learning-log/system/decisions-archive.md"
+}
