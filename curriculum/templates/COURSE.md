@@ -41,7 +41,7 @@ Type 可使用 `lecture`、`reading`、`exercise`、`assignment`、`project`、`
 - Current module role:
 - Upstream capabilities or artifacts:
 - Downstream capabilities, modules, or projects:
-- Current `you_are_here` marker:
+- Entry point（首个教学节点；个人当前位置只在 state）:
 
 每个 required 原子概念必须在对应模块覆盖文件中建立最小关系记录：
 
@@ -57,12 +57,12 @@ Type 可使用 `lecture`、`reading`、`exercise`、`assignment`、`project`、`
 
 ## Visual Plan
 
-不设置 ImageGen 次数配额。为阶段目标图、concept weave 和空间/动态关系预先记录最合适的视觉形式；实际教学仍可根据学习者障碍调整。
+不设置图像生成次数配额。为阶段目标图、concept weave 和空间/动态关系预先记录最合适的视觉形式；实际教学仍可根据学习者障碍调整。
 
 | Visual ID | Stage / module | Trigger | Visual target | Preferred type | Learner action | Evidence boundary |
 |---|---|---|---|---|---|---|
 
-`Preferred type` 使用 `deterministic`、`interactive` 或 `imagegen`。目标图和 weave 默认采用可核对的确定性图；空间类比或物理直觉可主动使用 ImageGen。`Evidence boundary` 必须说明该图能帮助观察什么，以及仅凭看图仍不能证明什么。
+`Preferred type` 使用 `deterministic`、`interactive` 或 `imagegen`。目标图和 weave 默认采用可核对的确定性图；空间类比或物理直觉可主动使用图像生成。`Evidence boundary` 必须说明该图能帮助观察什么，以及仅凭看图仍不能证明什么。
 
 ## Engineering Bridge Opportunities
 
@@ -86,13 +86,6 @@ Type 可使用 `lecture`、`reading`、`exercise`、`assignment`、`project`、`
 | Project ID | Official position | Start gate | Completion evidence |
 |---|---|---|---|
 
-## Local Material Map
-
-| Official unit | Local path | State | Notes |
-|---|---|---|---|
-
-State 可使用 `available`、`partial`、`missing` 或 `unverified`。
-
 ## Assessment and Completion Standard
 
 - Required units:
@@ -102,7 +95,7 @@ State 可使用 `available`、`partial`、`missing` 或 `unverified`。
 
 ## Review Targets
 
-这里只记录课程层面必须长期保持的核心 target 和课程特定间隔；个人 due date 与复习结果进入 `MEMORY.md` 和 `learning-log`。
+这里只记录课程层面必须长期保持的核心 target 和课程特定间隔；个人 due date 与复习状态进入 `state/reviews.json`，详细结果进入 `learning-log`；`MEMORY.md` 只展示生成摘要。
 
 | Target ID | Concepts / weaves | Review kind | Entry trigger | Course-specific interval override | Completion evidence |
 |---|---|---|---|---|---|
