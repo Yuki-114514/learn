@@ -6,6 +6,21 @@
 - `migration_snapshot` 为可选字段（仅用于旧版迁移存档；新建实例省略或置 `null`）。
 - 若某门能力轨道课程启用了基线与防饿死追踪（声明 `baseline` 或 `consecutive_coding_sessions_without_evidence` 之一），则需同时具备 `baseline`、`consecutive_coding_sessions_without_evidence`（非负整数）和 `details`（有效工作区路径）。
 
+## 初始化
+
+全新克隆仓库后尚未包含个人状态文件；运行以下命令创建属于本人的零课程工作区（未初始化时直接运行 `check`/`resume`/`panel` 会给出相同指引）：
+
+```bash
+python3 scripts/learning_state.py init
+python3 scripts/learning_state.py init --timezone Asia/Tokyo
+python3 scripts/learning_state.py init --course algorithms-princeton --course stanford-cs144
+```
+
+- **时区探测顺序**：`--timezone` → 环境变量 `TZ` → `/etc/localtime` 的 `zoneinfo/` → `/etc/timezone` → 回退 `UTC` 并输出提示；每一步均用 `ZoneInfo` 校验合法性。
+- **生成文件**：`state/current.json`、`state/reviews.json`、`state/details/misconceptions.md`、`learning-log/system/decisions-archive.md`、`config/preferences.md`（复制自 `system/preferences.template.md`）、`curriculum/registry.md`（复制自 `curriculum/templates/registry.md`）以及 `MEMORY.md`。
+- **防误覆写**：已存在 `state/current.json` 或 `state/reviews.json` 时默认拒绝执行，需显式传 `--force` 才会重新初始化。
+- 若传入 `--course <example-id>`，会从 `curriculum/examples/<id>/` 复制到 `curriculum/<id>/`，并按覆盖表自动初始化 `state/progress/<id>.json`（全部置为 `untaught`）与状态页。
+
 ## 逐项进度
 
 每门有覆盖文件的课都有 `progress` 字段：每个知识点和 weave 的教学状态只写在 `progress/<course>.json`，状态页由 `render --write` 生成，不手改；覆盖文件只写课程定义，不写任何个人进度。

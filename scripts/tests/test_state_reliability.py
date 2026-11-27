@@ -4,7 +4,9 @@ from contextlib import redirect_stdout
 from copy import deepcopy
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1042,6 +1044,99 @@ class HostCounterexampleTests(WorkspaceCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("Traceback", result.stderr + result.stdout)
         self.assertEqual(snapshot(self.root), before)
+
+
+class InitTests(WorkspaceCase):
+    def copy_template(self):
+        for rel in ("system", ".claude", ".agents", "curriculum/templates", "curriculum/examples"):
+            shutil.copytree(ROOT / rel, self.root / rel, symlinks=True)
+        shutil.copy2(ROOT / "AGENTS.md", self.root / "AGENTS.md")
+        (self.root / "CLAUDE.md").symlink_to("AGENTS.md")
+
+    def test_detect_timezone_precedence_and_utc_fallback(self):
+        tz, src, warn = state.detect_timezone("America/New_York")
+        self.assertEqual((tz, src, warn), ("America/New_York", "flag", None))
+        with self.assertRaisesRegex(ValueError, "invalid IANA timezone"):
+            state.detect_timezone("Invalid/Zone")
+        with patch.dict(os.environ, {"TZ": ":Asia/Tokyo"}, clear=False):
+            tz, src, warn = state.detect_timezone()
+            self.assertEqual((tz, src, warn), ("Asia/Tokyo", "env:TZ", None))
+        tz_file = self.root / "etc_timezone"
+        tz_file.write_text("Europe/Berlin\n", encoding="utf-8")
+        missing_lt = self.root / "no_localtime"
+        with patch.dict(os.environ, {"TZ": ""}, clear=False):
+            tz, src, warn = state.detect_timezone(localtime_path=missing_lt, timezone_file=tz_file)
+            self.assertEqual((tz, src, warn), ("Europe/Berlin", "/etc/timezone", None))
+            tz, src, warn = state.detect_timezone(localtime_path=missing_lt, timezone_file=self.root / "no_tz")
+            self.assertEqual((tz, src), ("UTC", "fallback"))
+            self.assertIsNotNone(warn)
+
+    def test_uninitialized_workspace_shows_clear_init_guidance(self):
+        self.copy_template()
+        before = snapshot(self.root)
+        for args in (("check",), ("resume",), ("panel",)):
+            result = self.cli(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            output = result.stdout + result.stderr
+            self.assertIn("learning_state.py init", output)
+            self.assertNotIn("Traceback", output)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_init_zero_course_and_refuses_overwrite_without_force(self):
+        self.copy_template()
+        result = self.cli("init", "--timezone", "UTC", "--on", ON)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["courses"], [])
+        self.assertIsNone(payload["focus_course"])
+        self.assertTrue((self.root / "config/preferences.md").is_file())
+        self.assertTrue((self.root / "curriculum/registry.md").is_file())
+        self.assertTrue((self.root / "MEMORY.md").is_file())
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+        before = snapshot(self.root)
+        again = self.cli("init", "--timezone", "Asia/Tokyo")
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("--force", again.stdout + again.stderr)
+        self.assertNotIn("Traceback", again.stdout + again.stderr)
+        self.assertEqual(snapshot(self.root), before)
+        forced = self.cli("init", "--timezone", "Asia/Tokyo", "--force", "--on", ON)
+        self.assertEqual(forced.returncode, 0, forced.stdout + forced.stderr)
+        self.assertEqual(json.loads((self.root / "state/current.json").read_text(encoding="utf-8"))["timezone"], "Asia/Tokyo")
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+
+    def test_init_with_example_courses_copies_initializes_progress_and_passes_check(self):
+        self.copy_template()
+        examples_before = snapshot(self.root / "curriculum/examples")
+        result = self.cli(
+            "init", "--timezone", "UTC", "--on", ON,
+            "--course", "algorithms-princeton",
+            "--course", "stanford-cs144",
+            "--course", "engineering-workflow",
+            "--course", "obsidian",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(
+            payload["courses"],
+            ["algorithms-princeton", "stanford-cs144", "engineering-workflow", "obsidian"],
+        )
+        self.assertEqual(payload["focus_course"], "algorithms-princeton")
+        self.assertEqual(snapshot(self.root / "curriculum/examples"), examples_before)
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+        alg_prog = json.loads((self.root / "state/progress/algorithms-princeton.json").read_text(encoding="utf-8"))
+        self.assertGreater(len(alg_prog["items"]), 100)
+        self.assertTrue(all(v["state"] == "untaught" for v in alg_prog["items"].values()))
+        # Unknown example course fails cleanly before creating state.
+        fresh = tempfile.TemporaryDirectory()
+        self.addCleanup(fresh.cleanup)
+        bad = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts/learning_state.py"),
+             "--root", fresh.name, "init", "--timezone", "UTC", "--course", "no-such-example"],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertFalse((Path(fresh.name) / "state/current.json").exists())
 
 
 if __name__ == "__main__":

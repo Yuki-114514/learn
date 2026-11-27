@@ -4,7 +4,13 @@
 
 ## 首次使用（尚未初始化）
 
-如果当前工作区还没有 `state/current.json` 或 `curriculum/registry.md`，说明这是一个尚未初始化的学习实例。请先读取 `state/README.md` 与 `system/preferences.template.md`，协助学习者初始化状态文件与个人偏好（复制到 `config/preferences.md`），再按 `course-onboarding` 接入第一门课程（或从 `curriculum/examples/` 复制一门示例课程到 `curriculum/<course-id>/`）。
+如果当前工作区还没有 `state/current.json` 或 `curriculum/registry.md`，说明这是一个尚未初始化的学习实例。请先运行：
+
+```bash
+python3 scripts/learning_state.py init
+```
+
+该命令会自动探测本机 IANA 时区并生成零课程初始状态、`config/preferences.md`、`curriculum/registry.md` 与 `MEMORY.md`（详见 `state/README.md`）。如需直接启用随仓示例课程，可加 `--course <example-id>`；否则直接按 `course-onboarding` 接入第一门课程。
 
 ## 学一门课
 

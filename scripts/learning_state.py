@@ -5,8 +5,10 @@ import argparse
 from collections import Counter
 from datetime import date, datetime, timedelta
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -53,8 +55,286 @@ def write_json(path, value):
 
 
 def load(root):
+    for ref in ("state/current.json", "state/reviews.json"):
+        raw = Path(root) / ref
+        if not raw.exists() and not raw.is_symlink():
+            raise ValueError(
+                f"workspace is not initialized (missing {ref}); "
+                "run `python3 scripts/learning_state.py init` first (see state/README.md)"
+            )
     return (read_json(workspace_file(root, "state/current.json")),
             read_json(workspace_file(root, "state/reviews.json")))
+
+
+def detect_timezone(explicit=None, *, localtime_path=Path("/etc/localtime"), timezone_file=Path("/etc/timezone")):
+    """Resolve an IANA timezone in 4 steps: explicit flag -> TZ env -> /etc/localtime -> /etc/timezone -> UTC."""
+    if explicit is not None:
+        try:
+            ZoneInfo(explicit)
+        except (ValueError, ZoneInfoNotFoundError) as exc:
+            raise ValueError(f"invalid IANA timezone: {explicit!r}") from exc
+        return explicit, "flag", None
+    env_tz = (os.environ.get("TZ") or "").strip()
+    if env_tz.startswith(":"):
+        env_tz = env_tz[1:].strip()
+    if env_tz:
+        try:
+            ZoneInfo(env_tz)
+            return env_tz, "env:TZ", None
+        except (ValueError, ZoneInfoNotFoundError):
+            pass
+    try:
+        resolved = os.path.realpath(str(localtime_path))
+        match = re.search(r"zoneinfo(?:\.[^/]+)?/(.+)$", resolved)
+        if match:
+            candidate = match.group(1)
+            ZoneInfo(candidate)
+            return candidate, "/etc/localtime", None
+    except (OSError, ValueError, ZoneInfoNotFoundError):
+        pass
+    try:
+        if timezone_file.is_file():
+            candidate = timezone_file.read_text(encoding="utf-8").strip().splitlines()[0].strip()
+            if candidate:
+                ZoneInfo(candidate)
+                return candidate, "/etc/timezone", None
+    except (OSError, IndexError, ValueError, ZoneInfoNotFoundError):
+        pass
+    warning = ("could not auto-detect local IANA timezone; defaulted to UTC. "
+               "Pass --timezone <IANA-TZ> (e.g. Asia/Tokyo, America/New_York) if you want local dates.")
+    return "UTC", "fallback", warning
+
+
+def _parse_contract_meta(contract_text, course_id):
+    title = course_id
+    for line in contract_text.splitlines():
+        if line.startswith("# "):
+            title = line[2:].strip()
+            break
+    role_match = re.search(r"^\s*-\s*Scheduling role:\s*`?([a-z0-9_-]+)`?", contract_text, re.MULTILINE)
+    declared_role = role_match.group(1) if role_match else None
+    mat_match = re.search(r"^\s*-\s*Local materials:\s*(.+)$", contract_text, re.MULTILINE)
+    materials = mat_match.group(1).strip() if mat_match else "—"
+    return title, declared_role, materials
+
+
+def _ensure_registry_row(root, course_id, title, contract_ref, materials, status):
+    reg_path = Path(root) / "curriculum/registry.md"
+    if not reg_path.exists():
+        template = Path(root) / "curriculum/templates/registry.md"
+        reg_path.parent.mkdir(parents=True, exist_ok=True)
+        if template.is_file():
+            reg_path.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            reg_path.write_text(
+                "# Course Registry\n\n| Course ID | Course | Contract | Local materials | Contract state |\n|---|---|---|---|---|\n",
+                encoding="utf-8",
+            )
+    text = reg_path.read_text(encoding="utf-8")
+    if f"`{course_id}`" in text:
+        return
+    row = f"| `{course_id}` | {cell(title)} | `{contract_ref}` | {cell(materials)} | `{status}` |"
+    lines = text.splitlines()
+    insert_at = None
+    for idx, line in enumerate(lines):
+        if line.strip().startswith("|---"):
+            insert_at = idx + 1
+            while insert_at < len(lines) and lines[insert_at].startswith("|"):
+                insert_at += 1
+            break
+    if insert_at is None:
+        lines.append(row)
+    else:
+        lines.insert(insert_at, row)
+    write_text(reg_path, "\n".join(lines) + "\n")
+
+
+def _build_initial_progress(root, course_entry):
+    tracked, _ = coverage_items(root, course_entry)
+    return {
+        "schema_version": 1,
+        "course": course_entry["course_id"],
+        "modules": {},
+        "items": {
+            item_id: {"state": "untaught", "level": None, "updated_on": None, "note": "未教", "evidence": []}
+            for item_id in sorted(tracked)
+        },
+    }
+
+
+def _adopt_example_course(root, example_id, existing_roles, force=False):
+    src_dir = Path(root) / "curriculum/examples" / example_id
+    dst_dir = Path(root) / "curriculum" / example_id
+    if dst_dir.exists():
+        if force:
+            shutil.rmtree(dst_dir)
+    if not dst_dir.exists():
+        shutil.copytree(src_dir, dst_dir)
+    contract_ref = f"curriculum/{example_id}/COURSE.md"
+    contract_text = (dst_dir / "COURSE.md").read_text(encoding="utf-8")
+    title, declared_role, materials = _parse_contract_meta(contract_text, example_id)
+    if declared_role in ("tooling", "independent"):
+        role, status = declared_role, "ready"
+    elif "primary" not in existing_roles:
+        role, status = "primary", "active"
+    elif "secondary" not in existing_roles:
+        role, status = "secondary", "active"
+    else:
+        role, status = "semester", "ready"
+    entry = {
+        "course_id": example_id,
+        "role": role,
+        "status": status,
+        "current_unit": "待起点诊断",
+        "mastery_summary": "已启用示例课程，尚未记录学习证据",
+        "next_action": "完整读取课程契约并执行起点诊断",
+        "contract": contract_ref,
+    }
+    progress_override = None
+    if role == "tooling":
+        entry["confirmed_note_count"] = 0
+        entry["current_unit"] = "工具能力清单"
+        entry["next_action"] = "按需开启短会话完成工具清单验收"
+    else:
+        evidence_ref = f"learning-log/{example_id}/evidence.md"
+        ev_path = Path(root) / evidence_ref
+        ev_path.parent.mkdir(parents=True, exist_ok=True)
+        if not ev_path.exists() or force:
+            write_text(ev_path, f"# {example_id} Evidence Index\n\n")
+        entry["evidence"] = evidence_ref
+    if role == "independent":
+        details_ref = f"state/details/{example_id}.md"
+        det_path = Path(root) / details_ref
+        det_path.parent.mkdir(parents=True, exist_ok=True)
+        if not det_path.exists() or force:
+            write_text(det_path, f"# {example_id} — 能力轨道状态\n\n- Baseline: `pending`\n")
+        entry["details"] = details_ref
+        entry["baseline"] = "pending"
+        entry["consecutive_coding_sessions_without_evidence"] = 0
+    cov_dir = dst_dir / "coverage"
+    if (cov_dir / "index.md").is_file():
+        module_files = sorted(p for p in cov_dir.glob("*.md") if p.name != "index.md")
+        if module_files:
+            first_mod = module_files[0]
+            entry["current_unit"] = first_mod.stem
+            entry["coverage_index"] = f"curriculum/{example_id}/coverage/index.md"
+            entry["coverage_current"] = f"curriculum/{example_id}/coverage/{first_mod.name}"
+            entry["status_detail"] = f"state/details/{example_id}-status.md"
+            entry["progress"] = f"state/progress/{example_id}.json"
+            progress_override = _build_initial_progress(root, entry)
+            (Path(root) / entry["progress"]).parent.mkdir(parents=True, exist_ok=True)
+            (Path(root) / entry["status_detail"]).parent.mkdir(parents=True, exist_ok=True)
+            write_json(Path(root) / entry["progress"], progress_override)
+            write_text(
+                Path(root) / entry["status_detail"],
+                render_status(entry, progress_override, current_ids(root, entry)),
+            )
+    _ensure_registry_row(root, example_id, title, contract_ref, materials, status)
+    return entry, progress_override
+
+
+def init_workspace(root, timezone=None, courses=(), force=False, on=None):
+    """Initialize a fresh learning workspace (zero-course by default, or with selected bundled examples)."""
+    root = Path(root)
+    if not force and ((root / "state/current.json").exists() or (root / "state/reviews.json").exists()):
+        raise ValueError(
+            "workspace already initialized (state/current.json or state/reviews.json exists); "
+            "pass --force to reinitialize"
+        )
+    tz, tz_source, tz_warning = detect_timezone(timezone)
+    examples_root = root / "curriculum/examples"
+    available = sorted(p.parent.name for p in examples_root.glob("*/COURSE.md")) if examples_root.is_dir() else []
+    seen = set()
+    for cid in courses:
+        if not valid_course_id(cid):
+            raise ValueError(f"invalid course ID: {cid!r}")
+        if cid in seen:
+            raise ValueError(f"duplicate --course: {cid}")
+        seen.add(cid)
+        if cid not in available:
+            avail_text = ", ".join(available) if available else "none"
+            raise ValueError(f"unknown example course {cid!r}; available under curriculum/examples/: {avail_text}")
+    day = (on or datetime.now(ZoneInfo(tz)).date()).isoformat()
+    created = []
+    pref_path = root / "config/preferences.md"
+    if not pref_path.exists() or force:
+        pref_path.parent.mkdir(parents=True, exist_ok=True)
+        pref_tmpl = root / "system/preferences.template.md"
+        if pref_tmpl.is_file():
+            write_text(pref_path, pref_tmpl.read_text(encoding="utf-8"))
+        else:
+            write_text(pref_path, "# 个人学习偏好配置\n\n- `auto_commit_on_close: false`\n- `obsidian_close_reminder: false`\n")
+        created.append("config/preferences.md")
+    reg_path = root / "curriculum/registry.md"
+    if not reg_path.exists() or force:
+        reg_path.parent.mkdir(parents=True, exist_ok=True)
+        reg_tmpl = root / "curriculum/templates/registry.md"
+        if reg_tmpl.is_file():
+            write_text(reg_path, reg_tmpl.read_text(encoding="utf-8"))
+        else:
+            write_text(
+                reg_path,
+                "# Course Registry\n\n| Course ID | Course | Contract | Local materials | Contract state |\n|---|---|---|---|---|\n",
+            )
+        created.append("curriculum/registry.md")
+    misc_path = root / "state/details/misconceptions.md"
+    if not misc_path.exists() or force:
+        misc_path.parent.mkdir(parents=True, exist_ok=True)
+        write_text(misc_path, "# Misconceptions Index\n\n暂无已记录的重复误区。\n")
+        created.append("state/details/misconceptions.md")
+    dec_path = root / "learning-log/system/decisions-archive.md"
+    if not dec_path.exists() or force:
+        dec_path.parent.mkdir(parents=True, exist_ok=True)
+        write_text(dec_path, "# System Decisions Archive\n\n- 工作区初始化完成。\n")
+        created.append("learning-log/system/decisions-archive.md")
+    course_entries, overrides, roles = [], {}, set()
+    for cid in courses:
+        entry, progress_override = _adopt_example_course(root, cid, roles, force=force)
+        roles.add(entry["role"])
+        course_entries.append(entry)
+        if progress_override is not None:
+            overrides[cid] = progress_override
+    focus = next((c["course_id"] for c in course_entries if c["role"] != "tooling"),
+                 course_entries[0]["course_id"] if course_entries else None)
+    cadence = {}
+    for c in course_entries:
+        if c["role"] == "primary":
+            cadence[c["course_id"]] = {"used": 0, "quota": 2}
+        elif c["role"] == "secondary":
+            cadence[c["course_id"]] = {"used": 0, "quota": 1}
+    current = {
+        "schema_version": 1,
+        "focus_course": focus,
+        "objective": "已初始化学习工作区；接入第一门课程后开始诊断式学习" if not course_entries
+                     else f"开始推进 {focus}",
+        "timezone": tz,
+        "view_date": day,
+        "last_learning_update": day,
+        "cadence": cadence,
+        "courses": course_entries,
+        "project_gates": [],
+        "recent_logs": [],
+        "misconceptions_detail": "state/details/misconceptions.md",
+        "decisions": "learning-log/system/decisions-archive.md",
+    }
+    reviews = {"schema_version": 1, "items": []}
+    (root / "state").mkdir(parents=True, exist_ok=True)
+    errors, size = publish(root, current, reviews, day, overrides=overrides, reviews_changed=True)
+    if errors:
+        raise ValueError("init validation failed: " + "; ".join(errors))
+    result = {
+        "ok": True,
+        "initialized": True,
+        "timezone": tz,
+        "timezone_source": tz_source,
+        "focus_course": focus,
+        "courses": [c["course_id"] for c in course_entries],
+        "memory_bytes": size,
+        "created": created + ["state/current.json", "state/reviews.json", "MEMORY.md"],
+    }
+    if tz_warning:
+        result["warning"] = tz_warning
+    return result
 
 
 def valid_date(value):
@@ -1373,6 +1653,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     commands = parser.add_subparsers(dest="command", required=True)
+    initializing = commands.add_parser("init", help="initialize a fresh learning workspace (zero-course by default)")
+    initializing.add_argument("--timezone", help="IANA timezone (auto-detected if omitted)")
+    initializing.add_argument("--course", action="append", default=[],
+                              help="optional example course ID under curriculum/examples/ (repeatable)")
+    initializing.add_argument("--force", action="store_true", help="overwrite existing state files")
+    initializing.add_argument("--on", type=date.fromisoformat)
     planning = commands.add_parser("plan", help="compute one course's schedule (default: focus) without modifying files")
     planning.add_argument("--on", type=date.fromisoformat)
     planning.add_argument("--carrier", action="append", default=[])
@@ -1458,6 +1744,10 @@ def main(argv=None):
     ending.add_argument("--log", required=True)
     ending.add_argument("--at", type=parse_iso_datetime)
     args = parser.parse_args(argv)
+    if args.command == "init":
+        result = init_workspace(args.root, timezone=args.timezone, courses=args.course, force=args.force, on=args.on)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "resume" and args.mode == "tooling":
         print(json.dumps(tooling_resume(args.root, args.course), ensure_ascii=False, indent=2))
         return 0
