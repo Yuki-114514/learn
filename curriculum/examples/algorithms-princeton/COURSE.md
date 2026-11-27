@@ -1,5 +1,7 @@
 # Princeton Algorithms, Part I and II
 
+> 随仓示例课程契约（模板拥有，只读参照）。启用时复制到 `curriculum/algorithms-princeton/` 再按本机路径配置。
+
 ## Identity
 
 - Course ID: `algorithms-princeton`
@@ -9,10 +11,11 @@
 - Primary outline: 当前 Coursera Part I 和 Part II 模块顺序
 - Reference curriculum: Algorithms, 4th Edition booksite
 - Version snapshot: 官方网页于 2026-07-31 核验
-- Contract state: active
+- Contract state: ready
 - Local materials: `algorithms/`
 - Coverage audit: `curriculum/algorithms-princeton/COVERAGE.md`
-- Generated module index: `curriculum/algorithms-princeton/coverage/index.md`
+- Learning coverage index: `curriculum/algorithms-princeton/coverage/index.md`
+- Generated source inventory: `curriculum/algorithms-princeton/source-inventory/index.md`（来源刷新不覆盖学习进度）
 
 ## Official Sources
 
@@ -22,9 +25,9 @@
 | https://www.coursera.org/learn/algorithms-part2 | Part II 当前有 14 个模块，覆盖图和字符串算法及复杂性主题；给出模块与 programming assignment 顺序 | 2026-07-31 |
 | https://algs4.cs.princeton.edu/lectures/ | 23 个官方讲次的顺序、主题和讲义链接；适用于自学 | 2026-07-31 |
 | https://algs4.cs.princeton.edu/home/ | 教材网站的六章结构、代码、练习、讲义和 programming assignments 定位 | 2026-07-31 |
-| `algorithms/algs4/README.md` | 本地仓库是《Algorithms, 4th Edition》的 Java 算法源码，并明确供 Coursera Part I/II 学生使用 | 2026-07-31 |
+| https://github.com/kevin-wayne/algs4 | 《Algorithms, 4th Edition》官方 Java 参考实现与工具库 | 2026-07-31 |
 
-Coursera 模块顺序是本项目的教学顺序。Booksite 的教材章节和 23 个讲次用于解释、补充阅读和练习映射，不替换 Coursera 顺序。
+Coursera 模块顺序是本课程的教学顺序。Booksite 的教材章节和 23 个讲次用于解释、补充阅读和练习映射，不替换 Coursera 顺序。
 
 ## Scope and Learning Outcomes
 
@@ -102,17 +105,17 @@ Coursera 模块顺序是本项目的教学顺序。Booksite 的教材章节和 2
 | `alg-p2.boggle` | Substring Search | `alg-p2.m08` 达到 M3 | 字典与棋盘搜索正确，性能要求通过 |
 | `alg-p2.burrows` | Data Compression | `alg-p2.m10` 达到 M3 | transform/inverse 与 move-to-front round trip 通过 |
 
-项目正式开始前，还必须取得对应学期的官方 specification 和测试入口。不得仅凭项目名称生成替代题目。Hello, World specification 已于 2026-07-31 找到，但页面同时标记 “UNDER CONSTRUCTION” 和 optional，与当前 Coursera 模块列表的未标注 programming assignment 存在冲突；核对前不把它作为课程完成硬门槛。
+项目正式开始前，还必须取得对应学期的官方 specification 和测试入口。不得仅凭项目名称生成替代题目。Hello, World specification 页面同时标记 “UNDER CONSTRUCTION” 和 optional，与 Coursera 模块列表存在冲突；核对前不把它作为课程完成硬门槛。
 
-## Current Local Material Map
+## Local Material Layout
 
-| Official unit | Local path | State | Notes |
-|---|---|---|---|
-| 通用参考实现 | `algorithms/algs4/` | available | 独立 Git 仓库；由作者维护；不在根仓库重复追踪 |
-| Union–Find | `algorithms/practice/MyQuickFindUF.java` | partial | 很久以前的历史练习；当前有 Java 编译错误，但不用于推断当前起点或掌握程度 |
-| Union–Find | `algorithms/practice/MyQuickUnionUF.java` | partial | 很久以前的历史练习；不用于推断当前起点或掌握程度 |
-| Union–Find | `algorithms/practice/MyWeightedQuickUnionUF.java` | partial | 很久以前的历史练习；不用于推断当前起点或掌握程度 |
-| Coursera assignments | 尚无本地路径 | partial | Hello, World specification 可在线访问但状态冲突；其余项目开始前获取对应官方 specification 和测试材料 |
+个人当前停止点与练习证据由 `state/current.json`、`state/progress/algorithms-princeton.json` 和 `learning-log/` 维护，不写在本契约中。本地资料登记在 `curriculum/algorithms-princeton/sources.json`：
+
+| Official unit | Suggested local path | Notes |
+|---|---|---|
+| 通用参考实现 | `algorithms/algs4/` | 独立 Git 仓库（`kevin-wayne/algs4`）；不在根仓库重复追踪 |
+| 作业资源 | `algorithms/resources/<assignment>/` | 各项目启动前下载对应的官方 specification 和测试数据 |
+| 来源清单 | `curriculum/algorithms-princeton/source-inventory/` | 按需运行 `scripts/refresh-algorithms-coverage.sh` 生成，不覆写 `coverage/` |
 
 ## Assessment and Completion Standard
 
@@ -123,31 +126,21 @@ Coursera 模块顺序是本项目的教学顺序。Booksite 的教材章节和 2
 - 课程结束后进行抽样延迟复测，核心主题达到 M6；
 - optional Linear Programming 不作为完成课程的硬性门槛，但完成时仍按 M3 验收。
 
-## Current Starting Point
+## Entry Point
 
-- 主线从 `alg-p1.m00` Course Introduction 开始；
-- 按学习者要求，将当前起点视为完全没有学过本课程；
-- 第一项从最基础的课程定位、Java、命令行与算法思维开始；
-- 2026-07-31 已验证本机 OpenJDK/Javac 17 可用；
-- 现有 Union–Find 文件只作为历史草稿保存，不作为当前诊断证据。
+- 默认起点为 `alg-p1.m00` Course Introduction，先做 Java 与命令行起点诊断；
+- 起点诊断等个人进度仅在 `state/current.json` 及对应学习日志中维护，不写回本契约。
 
 ## Known Gaps and Uncertainties
 
-- Coursera 视频和部分作业材料可能需要登录课程页面；
-- Hello, World specification 已定位但标记 under construction / optional，与 Coursera 模块列表存在必修性冲突；其余 programming assignment specification 和测试材料尚未保存到本地；
+- Coursera 视频正文、transcript 和部分作业材料可能需要免费登录课程页面；无法访问时必须阻塞相应条目；
+- Hello, World specification 的必修性在官方页面与模块列表之间存在冲突；
 - 当前课程网页可能继续更新，项目启动前需重新核对对应页面；
-- 全部 27 个模块、200 个 Coursera 官方条目和 1,421 个 Princeton 讲义页已经建立可审计索引；
-- Coursera 完整视频正文、transcript 和 assignment specification 可能要求免费登录或加入课程；无法访问时必须阻塞相应条目；
-- 尚未完成学习者起点诊断。
+- 全部 27 个模块、200 个 Coursera 官方条目和 1,421 个 Princeton 讲义页已建立可审计覆盖索引，来源变化可通过 `scripts/refresh-algorithms-coverage.sh` 生成到 `source-inventory/` 对账。
 
 ## Change Log
 
 | Date | Change | Evidence |
 |---|---|---|
-| 2026-07-31 | 创建初始课程契约，保持 onboarding | 本地只读盘点 |
-| 2026-07-31 | 选定当前 Coursera Part I/II 为主大纲，固化 13＋14 模块和项目节点，切换为 active | Coursera Part I/II 与 Princeton booksite 官方网页 |
-| 2026-07-31 | 将学习起点重置为完全零基础，并加入覆盖清单门槛 | 学习者明确要求 |
-| 2026-07-31 | 完成全课程 source-inventory audit：27 个模块、200 个 Coursera 条目、26 份讲义和 1,421 个物理页面 | 生成式覆盖索引与 `AUDIT.json` |
-| 2026-07-31 | 完成 `alg-p1.m00` 讲义页审计；定位 Hello, World specification 并记录 optional / module-list 来源冲突 | 官方 `00Intro.pdf`、Coursera 课程页、Princeton assignment specification |
-| 2026-08-11 | 为启动 CS144 暂停主线，保留 Union–Find 精确恢复点 | 学习者请求开始计算机网络 |
-| 2026-08-11 | 作为 secondary 恢复 active，继续从 Quick-Find 前的停止点推进 | 学习者确认 Algorithms 也继续学习新内容 |
+| 2026-07-31 | 按 Coursera Part I/II 与 Princeton booksite 官方网页固化 13+14 模块、项目节点及 27 模块覆盖索引 | Coursera Part I/II 与 Princeton 官方课程页 |
+| template | 将自动刷新产物分离至 `source-inventory/`，与学习覆盖 `coverage/` 解耦 | `scripts/build-algorithms-coverage.mjs` |
