@@ -845,6 +845,15 @@ class WriterTests(WorkspaceCase):
         self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
         self.assertIn("【近期截止】", res2.stdout)
         self.assertIn("[linear-algebra] HW1", res2.stdout)
+        # Prompt example reflects current focus_course or <课程 ID> placeholder when no focus exists.
+        self.assertIn("例：“2，algorithms-princeton”", res2.stdout)
+        self.assertIn("例：“2，stanford-cs144”",
+                      state.format_panel_text({**state.panel(self.root, self.current, self.reviews, state.parse_iso_datetime(f"{ON}T12:00:00Z")),
+                                               "focus_course": "stanford-cs144"}))
+        self.assertIn("例：“2，<课程 ID>”",
+                      state.format_panel_text({"as_of": f"{ON}T12:00+00:00", "focus_course": None,
+                                               "deadlines": {"available": False, "configured": False},
+                                               "courses": [], "queue": {"open": 0, "overdue": 0, "frozen": 0}}))
 
     def test_panel_render_html_start_and_close_escapes_script_close_and_rejects_escape(self):
         # Start panel rendered to output/start-panel.html with custom tasks and </script> payload.

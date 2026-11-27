@@ -1626,7 +1626,8 @@ def format_panel_text(facts):
     )
     if facts.get("paused"):
         lines.append(f"暂停课程：{', '.join(facts['paused'])}")
-    lines.append("回复档位编号/名称和课程名即可开始（例：“2，algorithms-princeton”）。")
+    example_course = focus or "<课程 ID>"
+    lines.append(f"回复档位编号/名称和课程名即可开始（例：“2，{example_course}”）。")
     return "\n".join(lines) + "\n"
 
 
