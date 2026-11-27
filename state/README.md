@@ -20,6 +20,7 @@ python3 scripts/learning_state.py init --course algorithms-princeton --course st
 - **生成文件**：`state/current.json`、`state/reviews.json`、`state/details/misconceptions.md`、`learning-log/system/decisions-archive.md`、`config/preferences.md`（复制自 `system/preferences.template.md`）、`curriculum/registry.md`（复制自 `curriculum/templates/registry.md`）以及 `MEMORY.md`。
 - **防误覆写**：已存在 `state/current.json` 或 `state/reviews.json` 时默认拒绝执行，需显式传 `--force` 才会重新初始化。
 - 若传入 `--course <example-id>`，会从 `curriculum/examples/<id>/` 复制到 `curriculum/<id>/`，并按覆盖表自动初始化 `state/progress/<id>.json`（全部置为 `untaught`）与状态页。
+- **演示沙箱（`init --demo`）**：在独立克隆或临时目录中可运行 `python3 scripts/learning_state.py init --demo`，直接复用 `scripts/fixtures/demo/` 与 `curriculum/examples/` 生成带示例课程与复习队列的体验环境。为防止误删真实学习数据，只要检测到 `state/current.json` 或 `state/reviews.json` 已存在，`init --demo` **即使传入 `--force` 也一律拒绝执行**。
 
 ## 逐项进度
 

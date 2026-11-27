@@ -1138,6 +1138,33 @@ class InitTests(WorkspaceCase):
         self.assertNotEqual(bad.returncode, 0)
         self.assertFalse((Path(fresh.name) / "state/current.json").exists())
 
+    def test_init_demo_creates_full_sandbox_and_passes_all_commands(self):
+        self.copy_template()
+        result = self.cli("init", "--demo", "--timezone", "UTC", "--on", ON)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertTrue(payload["demo"])
+        self.assertEqual(payload["focus_course"], "algorithms-princeton")
+        self.assertGreater(payload["reviews"], 10)
+        for args in (("check",), ("resume", "--mode", "new", "--on", ON), ("plan", "--on", ON),
+                     ("panel", "--at", f"{ON}T12:00:00Z"), ("metrics",)):
+            res = self.cli(*args)
+            self.assertEqual(res.returncode, 0, f"{args}: {res.stdout} {res.stderr}")
+        bad = self.cli("init", "--demo", "--course", "obsidian")
+        self.assertNotEqual(bad.returncode, 0)
+
+    def test_init_demo_always_refuses_when_state_exists_even_with_force(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        before = snapshot(self.root)
+        for args in (("init", "--demo"), ("init", "--demo", "--force")):
+            res = self.cli(*args)
+            self.assertNotEqual(res.returncode, 0, args)
+            output = res.stdout + res.stderr
+            self.assertIn("refusing init --demo", output)
+            self.assertNotIn("Traceback", output)
+            self.assertEqual(snapshot(self.root), before)
+
 
 if __name__ == "__main__":
     unittest.main()

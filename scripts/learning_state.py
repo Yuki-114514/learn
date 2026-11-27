@@ -233,6 +233,101 @@ def _adopt_example_course(root, example_id, existing_roles, force=False):
     return entry, progress_override
 
 
+def init_demo_workspace(root, timezone=None, on=None):
+    """Initialize a sandbox demo workspace sharing scripts/fixtures/demo/ and curriculum/examples/.
+
+    Always refuses if state/current.json or state/reviews.json already exists, even if --force is passed.
+    """
+    root = Path(root)
+    for ref in ("state/current.json", "state/reviews.json"):
+        p = root / ref
+        if p.exists() or p.is_symlink():
+            raise ValueError(
+                f"refusing init --demo because {ref} already exists (even with --force). "
+                "Try --demo in a separate clone or temporary directory so real learning state is never overwritten."
+            )
+    tz, tz_source, tz_warning = detect_timezone(timezone)
+    fixtures_dir = root / "scripts/fixtures/demo"
+    if not (fixtures_dir / "current.json").is_file():
+        fixtures_dir = ROOT / "scripts/fixtures/demo"
+    current = read_json(fixtures_dir / "current.json")
+    reviews = read_json(fixtures_dir / "reviews.json")
+    day = (on or datetime.now(ZoneInfo(tz)).date()).isoformat()
+    current["timezone"] = tz
+    pref_path = root / "config/preferences.md"
+    if not pref_path.exists():
+        pref_path.parent.mkdir(parents=True, exist_ok=True)
+        pref_tmpl = root / "system/preferences.template.md"
+        write_text(
+            pref_path,
+            pref_tmpl.read_text(encoding="utf-8") if pref_tmpl.is_file()
+            else "# 个人学习偏好配置\n\n- `auto_commit_on_close: false`\n- `obsidian_close_reminder: false`\n",
+        )
+    reg_path = root / "curriculum/registry.md"
+    reg_path.parent.mkdir(parents=True, exist_ok=True)
+    reg_tmpl = root / "curriculum/templates/registry.md"
+    write_text(
+        reg_path,
+        reg_tmpl.read_text(encoding="utf-8") if reg_tmpl.is_file()
+        else "# Course Registry\n\n| Course ID | Course | Contract | Local materials | Contract state |\n|---|---|---|---|---|\n",
+    )
+    misc_path = root / current["misconceptions_detail"]
+    misc_path.parent.mkdir(parents=True, exist_ok=True)
+    write_text(misc_path, (fixtures_dir / "misconceptions.md").read_text(encoding="utf-8"))
+    dec_path = root / current["decisions"]
+    dec_path.parent.mkdir(parents=True, exist_ok=True)
+    write_text(dec_path, (fixtures_dir / "decisions-archive.md").read_text(encoding="utf-8"))
+    sample_text = (fixtures_dir / "sample-session.md").read_text(encoding="utf-8")
+    for log_ref in current["recent_logs"]:
+        lp = root / log_ref
+        lp.parent.mkdir(parents=True, exist_ok=True)
+        write_text(lp, sample_text)
+    overrides = {}
+    for c in current["courses"]:
+        cid = c["course_id"]
+        src_dir = root / "curriculum/examples" / cid
+        if not (src_dir / "COURSE.md").is_file():
+            src_dir = ROOT / "curriculum/examples" / cid
+        dst_dir = root / "curriculum" / cid
+        if not dst_dir.exists():
+            shutil.copytree(src_dir, dst_dir)
+        title, _, materials = _parse_contract_meta((dst_dir / "COURSE.md").read_text(encoding="utf-8"), cid)
+        _ensure_registry_row(root, cid, title, c["contract"], materials, c["status"])
+        if "evidence" in c:
+            ev_path = root / c["evidence"]
+            ev_path.parent.mkdir(parents=True, exist_ok=True)
+            write_text(ev_path, f"# {cid} Evidence Index (Demo)\n\n")
+        if "details" in c:
+            det_path = root / c["details"]
+            det_path.parent.mkdir(parents=True, exist_ok=True)
+            write_text(det_path, f"# {cid} — 能力轨道状态（演示）\n\n- Baseline: `{c.get('baseline', 'pending')}`\n")
+        if "progress" in c and "coverage_current" in c:
+            progress = _build_initial_progress(root, c)
+            overrides[cid] = progress
+            (root / c["progress"]).parent.mkdir(parents=True, exist_ok=True)
+            (root / c["status_detail"]).parent.mkdir(parents=True, exist_ok=True)
+            write_json(root / c["progress"], progress)
+            write_text(root / c["status_detail"], render_status(c, progress, current_ids(root, c)))
+    (root / "state").mkdir(parents=True, exist_ok=True)
+    errors, size = publish(root, current, reviews, day, overrides=overrides, reviews_changed=True)
+    if errors:
+        raise ValueError("init --demo validation failed: " + "; ".join(errors))
+    result = {
+        "ok": True,
+        "initialized": True,
+        "demo": True,
+        "timezone": tz,
+        "timezone_source": tz_source,
+        "focus_course": current["focus_course"],
+        "courses": [c["course_id"] for c in current["courses"]],
+        "reviews": len(reviews["items"]),
+        "memory_bytes": size,
+    }
+    if tz_warning:
+        result["warning"] = tz_warning
+    return result
+
+
 def init_workspace(root, timezone=None, courses=(), force=False, on=None):
     """Initialize a fresh learning workspace (zero-course by default, or with selected bundled examples)."""
     root = Path(root)
@@ -1657,7 +1752,9 @@ def main(argv=None):
     initializing.add_argument("--timezone", help="IANA timezone (auto-detected if omitted)")
     initializing.add_argument("--course", action="append", default=[],
                               help="optional example course ID under curriculum/examples/ (repeatable)")
-    initializing.add_argument("--force", action="store_true", help="overwrite existing state files")
+    initializing.add_argument("--demo", action="store_true",
+                              help="populate a sandbox demo workspace (refuses if state already exists, even with --force)")
+    initializing.add_argument("--force", action="store_true", help="overwrite existing state files (ignored by --demo)")
     initializing.add_argument("--on", type=date.fromisoformat)
     planning = commands.add_parser("plan", help="compute one course's schedule (default: focus) without modifying files")
     planning.add_argument("--on", type=date.fromisoformat)
@@ -1745,7 +1842,12 @@ def main(argv=None):
     ending.add_argument("--at", type=parse_iso_datetime)
     args = parser.parse_args(argv)
     if args.command == "init":
-        result = init_workspace(args.root, timezone=args.timezone, courses=args.course, force=args.force, on=args.on)
+        if args.demo:
+            if args.course:
+                raise ValueError("--demo cannot be combined with --course")
+            result = init_demo_workspace(args.root, timezone=args.timezone, on=args.on)
+        else:
+            result = init_workspace(args.root, timezone=args.timezone, courses=args.course, force=args.force, on=args.on)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.command == "resume" and args.mode == "tooling":
