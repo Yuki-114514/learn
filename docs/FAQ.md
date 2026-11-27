@@ -71,7 +71,8 @@ Windows 用户推荐使用 **WSL（Ubuntu 等）**，在 WSL 终端内克隆仓�
 作业截止视图与具体学校平台解耦：
 
 - 如果你暂时不需要截止提醒，什么都不用做——缺少 `materials/deadlines.json` 时，`panel` 返回 `{"available": false, "configured": false}`，开场面板自动隐藏截止块，不会报错。
-- 如果你想手动记录截止，可按 [`state/README.md`](../state/README.md) 的最小 JSON 结构创建 `materials/deadlines.json`（并在 `materials/DEADLINES.md` 写一份可读汇总），`panel` 与 `resume` 会自动识别。
+- 如果你想零 API 手动管理截止，用 `scripts/deadlines.py add <course-id> --name "..." --due "..."` 写入可入私有 git 的 `config/deadlines.manual.json`，再运行 `python3 scripts/deadlines.py render --write` 生成 `materials/deadlines.json` 与 `materials/DEADLINES.md`，`panel` 与 `resume` 会自动联动；完成后可用 `deadlines.py done` 勾销。
+- 如果你想把本校学习平台（Canvas 或任意其他教务/LMS 平台）接到同一套同步流水线上，或给平台看不到的纸质作业打“已线下提交”标记（`deadlines.py mark-offline`），请参阅 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)。
 
 ### Q4：因为考试周或工作暂停学习了几周，回来怎么恢复而不被逾期复习压垮？
 

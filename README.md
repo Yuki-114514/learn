@@ -76,7 +76,7 @@ python3 scripts/materials.py check
 - **Codex**：自动读取根目录 `AGENTS.md` 与 `.agents/skills/`（与 `.claude/skills/` 共享同一批协议文件，另含 `.agents/skills/learn/SKILL.md`）。
 - **其他编码代理**：不假定自动加载；手动引导代理先读取 `AGENTS.md`，再按其路由表加载 `system/PROTOCOL.md` 与对应 skill 即可使用。
 - **运行平台**：macOS、Linux（Windows 请使用 WSL）。
-- **依赖要求**：核心脚本（`learning_state.py`、`materials.py`、`validate_gate_evidence.py`、`check_public_safety.py`）仅需 **Python 3.9+ 标准库**，零第三方 Python 依赖。`scripts/build-algorithms-coverage.mjs` 仅在离线刷新示例课 Algorithms 来源时需要 Node.js。
+- **依赖要求**：核心脚本（`learning_state.py`、`materials.py`、`validate_gate_evidence.py`、`check_public_safety.py` 以及平台同步/截止/适配器脚本）仅需 **Python 3.9+ 标准库**，零第三方 Python 依赖。Office 转 PDF（可选）支持 macOS Microsoft Office 或 LibreOffice（配合 `pdfinfo`/`pdftoppm`）；`scripts/build-algorithms-coverage.mjs` 仅在离线刷新示例课 Algorithms 来源时需要 Node.js。
 
 ---
 
@@ -87,12 +87,20 @@ AGENTS.md                         # 模板：极简分流入口（CLAUDE.md 符�
 system/
 ├── PROTOCOL.md                   # 模板：常驻制度、注意力四档、默认教学偏好与路由表
 ├── preferences.template.md       # 模板：个人偏好覆写与开关起点（复制到 config/preferences.md）
+├── platform.template.json        # 模板：学习平台同步配置起点（复制到 config/platform.json）
 ├── start-panel.html              # 模板：开场面板 HTML（支持亮/暗色与剪贴板降级）
 └── close-panel.html              # 模板：收尾备课勾选面板 HTML
 .claude/skills/ & .agents/skills/ # 模板：按需触发的 9 个教学与状态协议模块
 scripts/
 ├── learning_state.py             # 模板：初始化、校验、调度、面板、统计与写命令引擎
 ├── materials.py                  # 模板：按课资料清单与外部引用校验 CLI
+├── download_guard.py             # 模板：安全下载器（HTTPS/白名单/去鉴权重定向/魔数/独占落盘）
+├── platform_sync.py              # 模板：平台无关课程资料同步引擎（Adapter Protocol v1）
+├── deadlines.py                  # 模板：平台同步 + 手填截止合并与线下提交打标 CLI
+├── convert_materials.py          # 模板：可插拔 Office 转 PDF（macOS Office / LibreOffice / none）
+├── check_adapter.py              # 模板：适配器离线协议与隐私合规校验器
+├── nightly-sync.sh               # 模板：夜间无界面同步串联脚本
+├── adapters/canvas_rest.py       # 模板：标准 Canvas LMS REST 参考适配器
 ├── validate_gate_evidence.py     # 模板：项目启动/完成硬门控 JSON 校验器
 ├── check_public_safety.py        # 模板：通用公开仓隐私与模板卫生守卫
 ├── fixtures/demo/                # 模板：合成演示/测试夹具（供单测与 init --demo 复用）
@@ -102,10 +110,10 @@ curriculum/
 ├── README.md                     # 模板：课程目录与模板/示例边界说明
 ├── templates/                    # 模板：registry.md 与 COURSE.md 起点模板
 └── examples/                     # 模板：4 份脱敏只读示例（不直接在此记录进度）
-docs/                             # 模板：QUICKSTART.md、UPGRADE.md、FAQ.md
+docs/                             # 模板：QUICKSTART.md、UPGRADE.md、ADAPTER-GUIDE.md、FAQ.md
 ```
 
-以下路径归**学习者实例**所有（公开模板永不跟踪，保存在你自己的私有仓库中）：`MEMORY.md`、`config/preferences.md`、`state/{current.json,reviews.json,*.jsonl,progress/,details/}`、`curriculum/registry.md`、`curriculum/<你的课程>/`、`learning-log/`、`notes/`。
+以下路径归**学习者实例**所有（公开模板永不跟踪，保存在你自己的私有仓库中）：`MEMORY.md`、`config/preferences.md`、`config/platform.json`、`config/deadlines.manual.json`、`config/adapters/`（不含凭据）、`state/{current.json,reviews.json,*.jsonl,progress/,details/}`、`curriculum/registry.md`、`curriculum/<你的课程>/`、`learning-log/`、`notes/`。
 
 版权课程资料、生成 HTML 与临时产物默认由 `.gitignore` 忽略：`materials/`、`output/`、`tmp/`、`*.pdf`、`*.ppt*`、`*.doc*`、`.privacy-patterns.local`。
 
@@ -125,6 +133,9 @@ docs/                             # 模板：QUICKSTART.md、UPGRADE.md、FAQ.md
 | `python3 scripts/learning_state.py panel --render-html start --out output/start-panel.html` | 生成可直接在浏览器或预览区打开的开场/收尾面板 HTML |
 | `python3 scripts/learning_state.py metrics` | 汇总启动文档体量、冷测无提示通过率、笔误占比与各档用时 |
 | `python3 scripts/materials.py add <id> <file> --category C --title T` | 归档并校验课程本地资料（清单在 `curriculum/<id>/sources.json`） |
+| `python3 scripts/deadlines.py add <id> --name N --due ISO && ... render --write` | 零 API 手填作业截止（事实源 `config/deadlines.manual.json`）并刷新视图 |
+| `python3 scripts/platform_sync.py [--apply]` / `scripts/nightly-sync.sh` | 同步高校学习平台课件、截止并可选转换 Office 为 PDF |
+| `python3 scripts/check_adapter.py --fixture-dir <dir> \| --config <cfg>` | 离线验证平台适配器协议与隐私红线 |
 | `python3 scripts/validate_gate_evidence.py <record.json>` | 校验项目启动/模块完成硬门控 JSON（退出 `0` 才可写通过） |
 | `python3 scripts/check_public_safety.py [--staged]` | 公开仓维护者隐私守卫（仅通用规则；支持 `.privacy-patterns.local`） |
 
@@ -133,6 +144,7 @@ docs/                             # 模板：QUICKSTART.md、UPGRADE.md、FAQ.md
 ## 文档导航
 
 - 5 分钟上手（自带课程主路径）：[docs/QUICKSTART.md](./docs/QUICKSTART.md)
+- 大学学习平台同步与适配器编写指南：[docs/ADAPTER-GUIDE.md](./docs/ADAPTER-GUIDE.md)
 - 模板升级、文件归属与维护检查表：[docs/UPGRADE.md](./docs/UPGRADE.md)
 - 术语表与高频问答：[docs/FAQ.md](./docs/FAQ.md)
 - 状态引擎 Schema 与命令手册：[state/README.md](./state/README.md)

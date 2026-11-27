@@ -207,10 +207,17 @@ skill 的默认加载是模型判断相关性，不保证命中。**下表中的
 
 学习者可通过截图、手写照片或可选的本地画面共享方式提交推导与草稿。这是按请求读取当前内容，不是持续监看或自动验收；辨认不清的符号须先向学习者核对。学习证据仍按原有提示与独立性规则判定；临时截图不自动写入掌握记录。
 
-## 12. 课程资料与作业截止
+## 12. 课程资料、平台同步与作业截止
 
-每门课程的本地资料清单唯一记录在 `curriculum/<course-id>/sources.json`，由 `scripts/materials.py` 维护与校验（`list` / `add` / `want` / `status` / `check`）；资料原件和衍生 PDF 存放在不进 git 的 `materials/<course-id>/` 下。
+每门课程的本地资料清单唯一记录在 `curriculum/<course-id>/sources.json`，由 `scripts/materials.py` 维护与校验（`list` / `add` / `want` / `status` / `check`）；资料原件、衍生 PDF 与平台同步缓存留在不进 git 的 `materials/` 下。
 
-- 资料整理属于工具与维护工作，使用系统维护的简化加载范围，不启动课程复习、不增加学习计数。
-- 缺少课程指定教材或版本时用 `python3 scripts/materials.py want` 记为 `wanted`，不凭课程名猜测教材；学习者提供文件后用 `python3 scripts/materials.py add --fulfills <id>` 归档。
-- 作业截止统一读取与平台无关的 `materials/deadlines.json` 与 `materials/DEADLINES.md`（格式见 `state/README.md`）；未配置截止来源时，状态引擎与面板自动隐藏截止块，不报错。
+- **维护边界**：资料整理与平台同步属于工具/维护工作，使用系统维护的简化加载范围，不启动课程复习、不增加学习计数；学校平台返回的选课不自动加入 `primary` 或 `secondary`。
+- **学期识别与未接入课程**：接入高校平台时，仅按 `term.start_at` 与 `term.end_at` 判断本学期（若命中多个重叠学期则拒绝猜测，须收窄范围或单课同步）；清单未登记的本学期课程在同步报告的 `unregistered` 中列出，由学习者按需走 `course-onboarding` 接入。
+- **同步与手填两条路径**：
+  - **平台自动同步**：在实例文件 `config/platform.json` 配置适配器后运行 `scripts/nightly-sync.sh`（无界面串联 `platform_sync.py --apply` → `deadlines.py sync --write` → `convert_materials.py` → `materials.py status --write` → `materials.py check`）。
+  - **零 API 纯手动路径**：无需 `config/platform.json`，直接用 `scripts/materials.py add/want` 管理资料，用 `scripts/deadlines.py add/done/mark-offline/render --write` 维护截止（事实源存在可入私有 git 的 `config/deadlines.manual.json`）。
+- **凭据与证据红线**：
+  - 平台令牌、Cookie、密码只由学习者本人在终端通过环境变量或系统钥匙串配置；代理**不得索要、代填、保存或回显**凭据；带签名的临时下载链接只留在进程内存，严禁写入 `sources.json`、`deadlines.json` 或日志。
+  - 缺少课程指定教材或版本时用 `python3 scripts/materials.py want` 记为 `wanted`，不凭课程名猜测教材；拿到文件后用 `python3 scripts/materials.py add --fulfills <id>` 归档。
+  - 作业截止统一消费生成视图 `materials/deadlines.json` 与 `materials/DEADLINES.md`（由平台缓存与 `config/deadlines.manual.json` 合并生成；未配置时状态引擎与面板自动隐藏截止块，不报错）。声称“未提交”前，若距上次同步已跨天或存在课程查询失败，须先重新同步核实；平台看不到的纸质上交用 `deadlines.py mark-offline <course-id> <remote_id>` 本地打标。
+- **适配器规范与配置指南**：Canvas 参考配置、Adapter Protocol v1、AI 编写本校适配器流程、离线合规检查（`scripts/check_adapter.py`）与定时运行示例见 `docs/ADAPTER-GUIDE.md`（普通教学会话不加载）。

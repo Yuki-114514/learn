@@ -74,7 +74,7 @@ tooling 即使全局 JSON 缺失/损坏仍可使用；课程 ID 禁止路径穿�
 
 `materials/DEADLINES.md` 存在时，`resume`（`continuing` 和 `new` 模式）返回其路径指针，不读内容。`panel` 读取 `materials/deadlines.json` 汇总近期截止；若文件不存在，返回 `{"available": false, "configured": false}`（非错误）。
 
-`materials/deadlines.json` 与数据源解耦，可由手动工具或任意外部平台同步脚本生成，最小结构如下：
+`materials/deadlines.json` 与数据源解耦，可由 `scripts/deadlines.py`（合并可入私有 git 的手填源 `config/deadlines.manual.json` 与可选平台缓存，详见 `docs/ADAPTER-GUIDE.md`）或任意外部脚本生成，最小结构如下：
 
 ```json
 {

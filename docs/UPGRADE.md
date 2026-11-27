@@ -10,9 +10,9 @@
 
 | 归属 | 路径 | 规则 |
 |---|---|---|
-| **模板拥有**（由公开模板跟踪，通过 `git merge upstream/main` 更新） | `AGENTS.md`、`CLAUDE.md`、`system/PROTOCOL.md`、`system/start-panel.html`、`system/close-panel.html`、`system/preferences.template.md`、`.claude/skills/**`、`.agents/**`、`scripts/**`、`state/README.md`、`curriculum/README.md`、`curriculum/templates/**`、`curriculum/examples/**`、`docs/QUICKSTART.md`、`docs/UPGRADE.md`、`docs/FAQ.md`、`README.md`、`.gitignore` | 永不含个人进度或私有机密；学习者不要直接修改（示例课程须复制到 `curriculum/<id>/` 后再改） |
-| **实例拥有（入个人私有 git）**（公开模板永不跟踪，由 `init` / 写命令 / 会话生成） | `MEMORY.md`、`config/preferences.md`、`state/current.json`、`state/reviews.json`、`state/attempts.jsonl`、`state/sessions.jsonl`、`state/progress/**`、`state/details/**`、`learning-log/**`、`curriculum/registry.md`、`curriculum/<学习者课程>/**`（位于 `templates/` 与 `examples/` 之外）、`notes/**` | 与模板路径零重叠，合并上游更新不产生冲突；`state/` 下只用 `scripts/learning_state.py` 写命令修改，`config/preferences.md` 可手改 |
-| **本地忽略（永不入任何 git）** | `materials/**`、`output/**`、`tmp/**`、`__pycache__/**`、`.obsidian/**`、`*.pdf`、`*.ppt`、`*.pptx`、`*.doc`、`*.docx`、`.privacy-patterns.local` | 版权资料、生成临时物与本地私有脱敏词表只留在本地磁盘 |
+| **模板拥有**（由公开模板跟踪，通过 `git merge upstream/main` 更新） | `AGENTS.md`、`CLAUDE.md`、`system/PROTOCOL.md`、`system/start-panel.html`、`system/close-panel.html`、`system/preferences.template.md`、`system/platform.template.json`、`.claude/skills/**`、`.agents/**`、`scripts/**`（含 `scripts/adapters/canvas_rest.py` 与同步/转换/合规脚本）、`state/README.md`、`curriculum/README.md`、`curriculum/templates/**`、`curriculum/examples/**`、`docs/QUICKSTART.md`、`docs/UPGRADE.md`、`docs/FAQ.md`、`docs/ADAPTER-GUIDE.md`、`README.md`、`.gitignore` | 永不含个人进度或私有机密；学习者不要直接修改（示例课程须复制到 `curriculum/<id>/` 后再改） |
+| **实例拥有（入个人私有 git）**（公开模板永不跟踪，由 `init` / 写命令 / 会话生成） | `MEMORY.md`、`config/preferences.md`、`config/platform.json`、`config/deadlines.manual.json`、`config/adapters/**`、`state/current.json`、`state/reviews.json`、`state/attempts.jsonl`、`state/sessions.jsonl`、`state/progress/**`、`state/details/**`、`learning-log/**`、`curriculum/registry.md`、`curriculum/<学习者课程>/**`（位于 `templates/` 与 `examples/` 之外）、`notes/**` | 与模板路径零重叠，合并上游更新不产生冲突；`state/` 下只用 `scripts/learning_state.py` 写命令修改，`config/preferences.md` 与 `config/platform.json` 可手改（严禁写入令牌/Cookie/密码） |
+| **本地忽略（永不入任何 git）** | `materials/**`（含 `materials/_sync/**`、`materials/deadlines.json`、`materials/DEADLINES.md`、`materials/STATUS.md`）、`output/**`、`tmp/**`、`__pycache__/**`、`.obsidian/**`、`*.pdf`、`*.ppt`、`*.pptx`、`*.doc`、`*.docx`、`.privacy-patterns.local` | 版权资料、同步缓存、生成视图、临时产物与本地私有脱敏词表只留在本地磁盘 |
 
 ---
 
@@ -90,7 +90,20 @@ python3 scripts/learning_state.py check
    python3 scripts/check_public_safety.py
    python3 scripts/check_public_safety.py --staged
    python3 scripts/validate_gate_evidence.py --self-test
+   python3 scripts/check_adapter.py --fixture-dir scripts/tests/fixtures/adapter_sample
    python3 -B -m unittest discover -s scripts/tests -v
    python3 scripts/materials.py check
    ```
 5. **跨 Python 版本确认**：在 Python 3.9 与最新稳定版 Python 上均运行全部测试，确认无 3.10+ 专属语法残留，再推送到公开分支。
+
+### 私人仓 ↔ 公开仓平台同步字段映射（维护者对照）
+
+若维护者在私人仓库维护特定学校的平台脚本，向公开模板回馈通用改进时请对照下表保持脱敏与平台无关命名：
+
+| 维度 | 私人仓常见写法 | 公开模板规范写法 |
+|---|---|---|
+| 课程清单绑定块（`sources.json` 顶层） | `canvas` | `platform`（含 `adapter`、`course_id`、`term_id`、`term_start`、`term_end`） |
+| 清单条目来源类型（`items[].origin.kind`） | `canvas_file` / `canvas_link` | `platform_file` / `platform_link`（配合字符串型 `remote_id`） |
+| 旧资料作废策略（`sources.json` 顶层 `policy`） | `supersede_new_canvas_ids_below` | `supersede_new_ids_below`（仅两边均为纯 ASCII 数字串时按整数比，否则跳过提醒）与 `supersede_before_date`（`YYYY-MM-DD`） |
+| 本地同步缓存目录 | `materials/_canvas/*` | `materials/_sync/*`（`sync.lock`、`log/`、`deadlines.platform.json`） |
+| 手填截止与线下已交事实源 | 直接写进 `materials/`（不进 git） | 实例文件 `config/deadlines.manual.json`（可进私有 git）；`materials/deadlines.json` 与 `materials/DEADLINES.md` 为合并后的生成视图 |

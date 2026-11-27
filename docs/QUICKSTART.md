@@ -80,6 +80,15 @@ python3 scripts/materials.py check
 python3 scripts/materials.py add linear-algebra /path/to/notes.pdf --category 讲义 --title "第 1 讲 讲义"
 ```
 
+如需在开场面板里追踪作业截止，零 API 手填只需两条命令（事实源保存在可入私有 git 的 `config/deadlines.manual.json`）：
+
+```bash
+python3 scripts/deadlines.py add linear-algebra --name "HW1" --due "2026-09-20T23:59:00+08:00"
+python3 scripts/deadlines.py render --write
+```
+
+如果你是在校大学生、希望自动同步本校学习平台（Canvas 或任意校内平台）的课件与作业截止，请阅读 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)。
+
 ---
 
 ## 4. 启动第一场学习会话
@@ -147,6 +156,7 @@ python3 scripts/learning_state.py metrics
 
 ## 下一步阅读
 
+- 大学学习平台同步、手填截止与适配器编写：[ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)
 - 模板更新、文件归属与个人偏好定制：[UPGRADE.md](./UPGRADE.md)
 - 状态引擎 Schema 与全部 CLI 命令：[state/README.md](../state/README.md)
 - 完整教学与证据运行协议：[system/PROTOCOL.md](../system/PROTOCOL.md)
