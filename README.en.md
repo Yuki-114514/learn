@@ -111,4 +111,6 @@ python3 scripts/materials.py check
 - Never distribute copyrighted textbooks, slides, or honor-code-protected homework solutions.
 - Passing static checks or code tests is distinct from independent learner mastery.
 
-No root license file has been added on this branch yet; third-party public course materials and external tools remain subject to their respective terms.
+## License
+
+The protocols, scripts, and template files in this repository are licensed under the [MIT License](./LICENSE). Referenced third-party public course materials, textbooks, and external tools remain subject to their respective copyrights and terms.
