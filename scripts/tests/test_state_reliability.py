@@ -1262,7 +1262,10 @@ class InitTests(WorkspaceCase):
         self.assertEqual((payload["course"], payload["focus_course"]), ("linear-algebra", "linear-algebra"))
         self.assertTrue((self.root / "curriculum/linear-algebra/COURSE.md").is_file())
         self.assertTrue((self.root / "curriculum/linear-algebra/sources.json").is_file())
-        self.assertIn("`linear-algebra`", (self.root / "curriculum/registry.md").read_text(encoding="utf-8"))
+        registry_text = (self.root / "curriculum/registry.md").read_text(encoding="utf-8")
+        reg_row = next(line for line in registry_text.splitlines() if "`linear-algebra`" in line)
+        self.assertNotIn("##", reg_row)
+        self.assertIn("| — | `onboarding` |", reg_row)
         self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
         # Add an example course and a custom capability track with baseline.
         obs = self.cli("course-add", "obsidian", "--role", "tooling", "--from-example", "obsidian", "--on", ON)

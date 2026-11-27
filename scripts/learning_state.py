@@ -111,10 +111,10 @@ def _parse_contract_meta(contract_text, course_id):
         if line.startswith("# "):
             title = line[2:].strip()
             break
-    role_match = re.search(r"^\s*-\s*Scheduling role:\s*`?([a-z0-9_-]+)`?", contract_text, re.MULTILINE)
+    role_match = re.search(r"^[ \t]*-[ \t]*Scheduling role:[ \t]*`?([a-z0-9_-]+)`?", contract_text, re.MULTILINE)
     declared_role = role_match.group(1) if role_match else None
-    mat_match = re.search(r"^\s*-\s*Local materials:\s*(.+)$", contract_text, re.MULTILINE)
-    materials = mat_match.group(1).strip() if mat_match else "—"
+    mat_match = re.search(r"^[ \t]*-[ \t]*Local materials:[ \t]*(.*)$", contract_text, re.MULTILINE)
+    materials = (mat_match.group(1).strip() if mat_match else "") or "—"
     return title, declared_role, materials
 
 
