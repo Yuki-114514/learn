@@ -149,6 +149,43 @@ def _ensure_registry_row(root, course_id, title, contract_ref, materials, status
     write_text(reg_path, "\n".join(lines) + "\n")
 
 
+def _parse_registry_statuses(text):
+    """Extract {course_id: status} from 5-column Markdown table rows in curriculum/registry.md."""
+    statuses = {}
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cols = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if len(cols) < 5:
+            continue
+        cid = cols[0].strip("`").strip()
+        if not valid_course_id(cid):
+            continue
+        statuses[cid] = cols[4].strip("`").strip()
+    return statuses
+
+
+def _update_registry_status(root, course_id, new_status):
+    """Update the Contract state column for course_id in curriculum/registry.md if present as a table row."""
+    reg_path = Path(root) / "curriculum/registry.md"
+    if not reg_path.is_file():
+        return False
+    lines = reg_path.read_text(encoding="utf-8").splitlines()
+    changed = False
+    for idx, line in enumerate(lines):
+        if not line.lstrip().startswith("|"):
+            continue
+        cols = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if len(cols) >= 5 and cols[0].strip("`").strip() == course_id:
+            cols[4] = f"`{new_status}`"
+            lines[idx] = "| " + " | ".join(cols) + " |"
+            changed = True
+            break
+    if changed:
+        write_text(reg_path, "\n".join(lines) + "\n")
+    return changed
+
+
 def _build_initial_progress(root, course_entry):
     tracked, _ = coverage_items(root, course_entry)
     return {
@@ -1091,6 +1128,19 @@ def advisories(root, current, on):
             if named:
                 notes.append(f"{c['progress']}: {len(named)} item(s) name a level in the note but are not verified, "
                              f"e.g. {', '.join(named[:3])}; reconcile state or note")
+    try:
+        reg_text = workspace_file(root, "curriculum/registry.md").read_text(encoding="utf-8")
+    except (ValueError, OSError):
+        reg_statuses = {}
+    else:
+        reg_statuses = _parse_registry_statuses(reg_text)
+    for c in current["courses"]:
+        cid = c["course_id"]
+        if cid in reg_statuses and reg_statuses[cid] != c["status"]:
+            notes.append(
+                f"curriculum/registry.md: {cid} status is {reg_statuses[cid]} "
+                f"but state/current.json has {c['status']}; sync them"
+            )
     return notes
 
 
@@ -2040,6 +2090,8 @@ def run_writer(args, current, reviews, today):
         if errors:
             print(json.dumps({"errors": errors}, ensure_ascii=False, indent=2))
             return 1
+        if args.command == "course" and getattr(args, "status", None) is not None:
+            _update_registry_status(root, args.course_id, args.status)
     if journal is not None:
         append_jsonl(root, *journal)
     print(json.dumps({"ok": True} | result, ensure_ascii=False, indent=2))

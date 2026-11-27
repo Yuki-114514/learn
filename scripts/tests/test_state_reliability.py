@@ -1296,6 +1296,34 @@ class InitTests(WorkspaceCase):
         self.assertNotIn("linear-algebra", cur["cadence"])
         self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
 
+    def test_course_status_syncs_to_registry_and_check_warns_on_drift(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        res = self.cli("course-add", "stanford-cs144", "--role", "primary",
+                       "--from-example", "stanford-cs144", "--on", ON)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        reg = self.root / "curriculum/registry.md"
+        self.assertEqual(state._parse_registry_statuses(reg.read_text(encoding="utf-8"))["stanford-cs144"], "active")
+        # Pausing updates both state/current.json and curriculum/registry.md with zero check warnings.
+        self.assertEqual(self.cli("course", "stanford-cs144", "--status", "paused").returncode, 0)
+        self.assertEqual(state._parse_registry_statuses(reg.read_text(encoding="utf-8"))["stanford-cs144"], "paused")
+        report = json.loads(self.cli("check").stdout)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["warnings"], [])
+        # Resuming updates registry back to active cleanly.
+        self.assertEqual(self.cli("course", "stanford-cs144", "--status", "active", "--focus").returncode, 0)
+        self.assertEqual(state._parse_registry_statuses(reg.read_text(encoding="utf-8"))["stanford-cs144"], "active")
+        report = json.loads(self.cli("check").stdout)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["warnings"], [])
+        # Manual drift in registry.md is surfaced as a check warning without failing check.
+        reg.write_text(reg.read_text(encoding="utf-8").replace("| `active` |", "| `paused` |", 1), encoding="utf-8")
+        drift_check = self.cli("check")
+        self.assertEqual(drift_check.returncode, 0, drift_check.stdout)
+        drift_report = json.loads(drift_check.stdout)
+        self.assertTrue(any("curriculum/registry.md: stanford-cs144 status is paused" in w
+                            for w in drift_report["warnings"]), drift_report)
+
 
 if __name__ == "__main__":
     unittest.main()
