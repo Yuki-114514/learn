@@ -364,18 +364,31 @@ def display_title(item):
 
 
 @contextmanager
-def sync_lock(root, blocking=True):
-    """Serialize manifest updates against a concurrent platform sync run.
-
-    Sync runs pass blocking=False so a second concurrent sync fails fast with
-    BlockingIOError; interactive materials.py writes keep blocking=True so they
-    wait for an in-flight sync to finish.
-    """
-    path = Path(root) / "materials" / "_sync" / "sync.lock"
+def _file_lock(path, blocking=True):
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     mode = fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB)
     with open(path, "a+") as lock:
         fcntl.flock(lock, mode)
+        yield
+
+
+@contextmanager
+def sync_lock(root, blocking=True):
+    """Serialize manifest updates against a concurrent platform sync run.
+
+    Sync runs pass blocking=False so a second concurrent sync fails fast with
+    BlockingIOError; interactive materials.py writes and conversion commits keep
+    blocking=True so they wait for an in-flight sync to finish.
+    """
+    with _file_lock(Path(root) / "materials" / "_sync" / "sync.lock", blocking=blocking):
+        yield
+
+
+@contextmanager
+def convert_lock(root, blocking=False):
+    """Ensure only one Office-to-PDF conversion run executes at a time."""
+    with _file_lock(Path(root) / "materials" / "_sync" / "convert.lock", blocking=blocking):
         yield
 
 

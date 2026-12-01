@@ -33,6 +33,7 @@ import materials as M  # noqa: E402
 
 BACKENDS = ("auto", "macos-office", "libreoffice", "none")
 LIBREOFFICE_CAVEAT = "LibreOffice 导出含 SmartArt 的 PPTX 可能出现错位，建议抽查关键页。"
+STAGING_TIMEOUT = 30
 
 MACOS_APPS = {
     ".ppt": (
@@ -53,7 +54,15 @@ end tell""",
 tell application "Microsoft Word"
   open (POSIX file "{src}")
   set d to active document
-  save as d file name "{dst}" file format format PDF
+  if (name of d) is not "{name}" and (name of d) is not "{stem}" then error "active-document-mismatch"
+  try
+    save as d file name "{dst}" file format format PDF
+  on error errMsg number errNum
+    try
+      close d saving no
+    end try
+    error errMsg number errNum
+  end try
   close d saving no
 end tell""",
     ),
@@ -135,10 +144,21 @@ def export_macos_office(src, dst):
     staged, out = work / f"in{suffix}", work / "out.pdf"
     for p in (staged, out):
         p.unlink(missing_ok=True)
-    shutil.copyfile(src, staged)
+    try:
+        subprocess.run(
+            ["cp", "-f", str(src), str(staged)],
+            capture_output=True,
+            text=True,
+            timeout=STAGING_TIMEOUT,
+            check=True,
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError("staging-timeout: blocked copying into Office container") from None
+    except subprocess.CalledProcessError as exc:
+        raise ValueError(f"staging-failed: {(exc.stderr or '').strip()[:120]}") from None
     try:
         proc = subprocess.run(
-            ["osascript", "-e", script.format(src=staged, dst=out)],
+            ["osascript", "-e", script.format(src=staged, dst=out, name=staged.name, stem=staged.stem)],
             capture_output=True,
             text=True,
             timeout=600,
@@ -240,18 +260,23 @@ def run(root=ROOT, course=None, backend=None):
         manifest = M.read_json(path)
         item = next(i for i in manifest["items"] if i["id"] == task["id"])
         try:
-            item["derived"] = convert_one(root, task["course"], item, resolved)
-            entry = {"id": item["id"], "status": "converted", "pages": item["derived"]["pages"], "backend": resolved}
+            derived = convert_one(root, task["course"], item, resolved)
+            entry = {"id": item["id"], "status": "converted", "pages": derived["pages"], "backend": resolved}
             if resolved == "libreoffice":
                 entry["warning"] = LIBREOFFICE_CAVEAT
             results.append(entry)
         except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
             previous = item.get("derived") or {}
             attempts = previous.get("attempts", 1 if previous.get("error") else 0) + 1
-            item["derived"] = {"error": str(exc)[:200], "checked_at": M.now_iso(root), "attempts": attempts}
+            derived = {"error": str(exc)[:200], "checked_at": M.now_iso(root), "attempts": attempts}
             results.append({"id": item["id"], "status": "failed", "attempts": attempts, "error": str(exc)[:200]})
-        manifest["updated_at"] = M.now_iso(root)
-        M.write_json(path, manifest)
+        with M.sync_lock(root):
+            fresh = M.read_json(path)
+            target = next((i for i in fresh["items"] if i["id"] == task["id"]), None)
+            if target is not None:
+                target["derived"] = derived
+                fresh["updated_at"] = M.now_iso(root)
+                M.write_json(path, fresh)
     return {"ok": True, "backend": resolved, "results": results}
 
 
@@ -262,7 +287,11 @@ def main(argv=None):
     parser.add_argument("--backend", choices=BACKENDS, help="override converter backend")
     args = parser.parse_args(argv)
     try:
-        summary = run(args.root, course=args.course, backend=args.backend)
+        with M.convert_lock(args.root, blocking=False):
+            summary = run(args.root, course=args.course, backend=args.backend)
+    except BlockingIOError:
+        print(json.dumps({"ok": False, "error": "another conversion is running"}, ensure_ascii=False))
+        return 2
     except (ValueError, OSError) as exc:
         print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}, ensure_ascii=False))
         return 1

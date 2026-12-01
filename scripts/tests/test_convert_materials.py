@@ -1,7 +1,10 @@
 """Offline unit tests for scripts/convert_materials.py (all external tools mocked)."""
 
 import json
+import os
 from pathlib import Path
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -108,6 +111,115 @@ class ConvertMaterialsTests(unittest.TestCase):
         self.assertEqual(M.stage(saved["items"][0]), "convert_abandoned")
         r4 = CM.run(self.root, backend="macos-office")
         self.assertEqual(r4["results"], [])
+
+    def test_macos_staging_timeout_and_word_active_document_guard(self):
+        docx = self.root / "materials/course-a/讲义/notes.docx"
+        docx.write_bytes(b"PK\x03\x04fake-docx")
+        fake_home = self.root / "fake-home"
+        fake_home.mkdir()
+        # Staging timeout raises a clean staging-timeout ValueError without running osascript.
+        with mock.patch.object(Path, "home", return_value=fake_home), \
+                mock.patch.object(CM.subprocess, "run", side_effect=subprocess.TimeoutExpired(["cp"], 30)) as run_mock:
+            with self.assertRaisesRegex(ValueError, "staging-timeout"):
+                CM.export_macos_office(docx, self.root / "out.pdf")
+            self.assertEqual(run_mock.call_count, 1)
+            self.assertEqual(run_mock.call_args.args[0][0], "cp")
+
+        # Word AppleScript receives staged filename/stem and active-document-mismatch guard.
+        captured = []
+
+        def fake_subproc(cmd, **kwargs):
+            captured.append(cmd)
+            if cmd[0] == "cp":
+                Path(cmd[3]).write_bytes(b"PK\x03\x04fake-docx")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd[0] == "osascript":
+                work_dir = fake_home / "Library/Containers/com.microsoft.Word/Data/tmp-convert"
+                (work_dir / "out.pdf").write_bytes(b"%PDF-1.7\nword\n")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            raise AssertionError(f"unexpected command: {cmd}")
+
+        out_pdf = self.root / "word-out.pdf"
+        with mock.patch.object(Path, "home", return_value=fake_home), \
+                mock.patch.object(CM.subprocess, "run", side_effect=fake_subproc):
+            method = CM.export_macos_office(docx, out_pdf)
+        self.assertEqual(method, "word")
+        self.assertTrue(out_pdf.is_file())
+        osa_script = captured[1][2]
+        self.assertIn("active-document-mismatch", osa_script)
+        self.assertIn('"in.docx"', osa_script)
+        self.assertIn('"in"', osa_script)
+
+    def test_conversion_rereads_manifest_under_sync_lock_preserving_concurrent_updates(self):
+        manifest_path = M.manifest_path(self.root, "course-a")
+
+        def fake_export(src, dst):
+            # Simulate a concurrent `materials.py want` updating sources.json during conversion.
+            concurrent = M.read_json(manifest_path)
+            concurrent["items"].append({
+                "id": "local:wanted-concurrent",
+                "title": "Textbook",
+                "category": "教材",
+                "status": "wanted",
+                "origin": {"kind": "local", "note": "added while converting"},
+            })
+            M.write_json(manifest_path, concurrent)
+            dst.write_bytes(b"%PDF-1.7\nconverted\n")
+            return "libreoffice"
+
+        with mock.patch.object(CM, "export_libreoffice", side_effect=fake_export), \
+                mock.patch.object(CM, "pdf_pages", return_value=2), \
+                mock.patch.object(CM, "page_not_blank", return_value=True):
+            res = CM.run(self.root, backend="libreoffice")
+        self.assertEqual(res["results"][0]["status"], "converted")
+        final = M.read_json(manifest_path)
+        ids = {i["id"] for i in final["items"]}
+        self.assertEqual(ids, {"mock:1", "local:wanted-concurrent"})
+        self.assertTrue(final["items"][0]["derived"]["path"].endswith(".pdf"))
+
+    def test_concurrent_convert_lock_returns_exit_code_2_and_nightly_sync_stops_on_2(self):
+        with M.convert_lock(self.root, blocking=False):
+            proc = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "scripts/convert_materials.py"),
+                 "--root", str(self.root), "--backend", "none"],
+                capture_output=True, text=True,
+            )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertFalse(payload["ok"])
+        self.assertIn("another conversion is running", payload["error"])
+
+        # Verify nightly-sync.sh aborts immediately with exit code 2 on sync or convert lock conflict.
+        sandbox = self.root / "nightly-sandbox"
+        (sandbox / "scripts").mkdir(parents=True)
+        (sandbox / "config").mkdir(parents=True)
+        (sandbox / "config/platform.json").write_text("{}", encoding="utf-8")
+        nightly = sandbox / "scripts/nightly-sync.sh"
+        nightly.write_text((ROOT / "scripts/nightly-sync.sh").read_text(encoding="utf-8"), encoding="utf-8")
+        nightly.chmod(nightly.stat().st_mode | stat.S_IEXEC)
+
+        for conflict_script, expected_calls in (
+            ("scripts/platform_sync.py", ["scripts/platform_sync.py"]),
+            ("scripts/convert_materials.py", [
+                "scripts/platform_sync.py", "scripts/deadlines.py", "scripts/convert_materials.py"
+            ]),
+        ):
+            with self.subTest(conflict=conflict_script):
+                log = sandbox / "calls.log"
+                log.unlink(missing_ok=True)
+                fake_py = sandbox / "fake_python.sh"
+                fake_py.write_text(
+                    f'#!/usr/bin/env bash\n'
+                    f'echo "$1" >> "{log}"\n'
+                    f'if [ "$1" = "{conflict_script}" ]; then exit 2; fi\n'
+                    f'exit 0\n',
+                    encoding="utf-8",
+                )
+                fake_py.chmod(fake_py.stat().st_mode | stat.S_IEXEC)
+                env = dict(os.environ, PYTHON_BIN=str(fake_py))
+                res = subprocess.run(["/bin/bash", str(nightly)], env=env, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertEqual(log.read_text(encoding="utf-8").splitlines(), expected_calls)
 
 
 if __name__ == "__main__":

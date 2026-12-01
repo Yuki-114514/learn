@@ -14,6 +14,7 @@ deadlines_status=0
 if [ -f "config/platform.json" ]; then
   "$PYTHON_BIN" scripts/platform_sync.py --apply
   sync_status=$?
+  [ "$sync_status" -eq 2 ] && exit 2
   "$PYTHON_BIN" scripts/deadlines.py sync --write
   deadlines_status=$?
 elif [ -f "config/deadlines.manual.json" ]; then
@@ -23,6 +24,7 @@ fi
 
 "$PYTHON_BIN" scripts/convert_materials.py
 convert_status=$?
+[ "$convert_status" -eq 2 ] && exit 2
 
 "$PYTHON_BIN" scripts/materials.py status --write
 status_rc=$?
