@@ -230,8 +230,8 @@ class ReliabilityTests(WorkspaceCase):
 
     def test_missing_registry_and_skill_links_fail_closed(self):
         self.workspace()
-        for ref in ("curriculum/registry.md", ".agents/skills/learn/SKILL.md", "CLAUDE.md",
-                    ".agents/skills/review-queue"):
+        for ref in ("curriculum/registry.md", ".claude/skills/learn/SKILL.md", ".agents/skills/learn",
+                    "CLAUDE.md", ".agents/skills/review-queue"):
             p = self.root / ref
             saved = p.readlink() if p.is_symlink() else p.read_bytes()
             p.unlink()
@@ -243,7 +243,7 @@ class ReliabilityTests(WorkspaceCase):
 
     def test_external_skill_and_memory_links_fail_closed(self):
         self.workspace()
-        for ref in (".agents/skills/learn/SKILL.md", "MEMORY.md"):
+        for ref in (".claude/skills/learn/SKILL.md", "MEMORY.md"):
             p = self.root / ref
             saved = p.read_bytes()
             p.unlink()

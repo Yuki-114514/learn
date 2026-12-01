@@ -43,13 +43,14 @@ jobs:
 
       - name: Verify repository symlinks
         run: |
-          test -L CLAUDE.md
-          test "$(readlink CLAUDE.md)" = "AGENTS.md"
-          test -f CLAUDE.md
-          for link in .agents/skills/*; do
-            if [ -L "$link" ]; then
-              test -d "$link" || { echo "Broken symlink: $link"; exit 1; }
-            fi
+          test -L CLAUDE.md || { echo "Missing CLAUDE.md symlink"; exit 1; }
+          test "$(readlink CLAUDE.md)" = "AGENTS.md" || { echo "Unexpected CLAUDE.md target"; exit 1; }
+          test -f CLAUDE.md || { echo "Broken CLAUDE.md target"; exit 1; }
+          for skill in course-onboarding engineering-bridge goal-map learn learn-workspace project-gate review-queue session-close visual-teaching; do
+            link=".agents/skills/$skill"
+            test -L "$link" || { echo "Missing skill symlink: $link"; exit 1; }
+            test "$(readlink "$link")" = "../../.claude/skills/$skill" || { echo "Unexpected target for $link"; exit 1; }
+            test -f "$link/SKILL.md" || { echo "Broken skill target: $link"; exit 1; }
           done
 
       - name: Run gate evidence self-test

@@ -65,13 +65,14 @@ def build_synthetic_workspace(root, current, reviews):
     for r in reviews["items"]:
         refs += r["evidence_paths"] + ([r["import_source"]] if r.get("import_source") else [])
         refs += [d["evidence_path"] for d in r.get("deferrals", [])]
-    refs += ["AGENTS.md", "system/PROTOCOL.md", ".agents/skills/learn/SKILL.md"]
+    refs += ["AGENTS.md", "system/PROTOCOL.md"]
     refs += [f".claude/skills/{name}/SKILL.md" for name in state.SHARED_SKILLS]
     for ref in refs:
         p = root / ref
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("fixture\n", encoding="utf-8")
     (root / "CLAUDE.md").symlink_to("AGENTS.md")
+    (root / ".agents/skills").mkdir(parents=True, exist_ok=True)
     for name in state.SHARED_SKILLS:
         (root / f".agents/skills/{name}").symlink_to(f"../../.claude/skills/{name}")
     (root / "curriculum").mkdir(parents=True, exist_ok=True)

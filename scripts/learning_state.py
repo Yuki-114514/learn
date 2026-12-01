@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIORITY = {"high": 0, "normal": 1, "low": 2}
 KIND = {"repair": 0, "weave": 1, "retention": 2}
 SHARED_SKILLS = ("course-onboarding", "engineering-bridge", "goal-map",
-                 "learn-workspace", "project-gate", "review-queue",
+                 "learn", "learn-workspace", "project-gate", "review-queue",
                  "session-close", "visual-teaching")
 COURSE_REFS = ("contract", "coverage_index", "coverage_current", "status_detail", "progress", "evidence", "details", "last_evidence")
 GLOBAL_REFS = ("misconceptions_detail", "decisions")
@@ -928,7 +928,6 @@ def publication_preflight(root, current, reviews, overrides=None):
         alias = resolve(f".agents/skills/{name}/SKILL.md")
         if source is not None and alias is not None and alias != source:
             errors.append(f".agents/skills/{name}/SKILL.md: broken shared skill entry")
-    resolve(".agents/skills/learn/SKILL.md")
     if errors:
         return errors
     return cap_errors(root, current) + progress_errors(root, current, overrides)
