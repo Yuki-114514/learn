@@ -2,13 +2,14 @@
 
 ## Identity
 
-- Course ID:
+- Course ID: `<course-id>`
 - Official title:
 - Provider / institution:
 - Instructor / authors:
 - Version / term:
-- Contract state: onboarding
-- Local materials:
+- Scheduling role: `<role>`
+- Contract state: <status>
+- Local materials: `materials/<course-id>/`
 
 ## Official Sources
 

@@ -1759,110 +1759,165 @@ def write_course_add(root, current, args, on):
         raise ValueError(
             f"course-add: {contract_ref} not found; pass --scaffold to create a starter contract or --from-example <id>"
         )
+    if args.from_example and course_dir.exists() and not (course_dir / "COURSE.md").is_file():
+        raise ValueError(f"course-add: curriculum/{cid} already exists without COURSE.md")
     status = args.status
     if status is None:
         if args.from_example:
             status = "ready" if args.role in ("tooling", "independent", "semester") else "active"
         else:
             status = "ready" if args.role == "tooling" else "onboarding"
-    # Materialize files only after all upfront validation checks succeed.
-    if args.from_example:
-        if not course_dir.exists():
-            shutil.copytree(src_example, course_dir)
-        sources_path = course_dir / "sources.json"
-        if sources_path.is_file():
-            manifest = read_json(sources_path)
-            if manifest.get("course_id") != cid:
-                manifest["course_id"] = cid
-                write_json(sources_path, manifest)
-    elif args.scaffold:
-        course_dir.mkdir(parents=True, exist_ok=True)
-        contract_path = root / contract_ref
-        if not contract_path.exists():
-            tmpl = root / "curriculum/templates/COURSE.md"
-            if tmpl.is_file():
-                body = tmpl.read_text(encoding="utf-8")
-                body = body.replace("<Course Name>", args.title or cid)
-                body = body.replace("<short-kebab-id>", cid)
-                body = body.replace("<planned | ready | active | maintenance | completed | archived>", status)
+
+    # Record every created directory/tree and written file so publish() failure restores disk cleanly.
+    saved_files, created_trees, created_dirs = {}, [], []
+
+    def ensure_dir(path):
+        missing = []
+        cur = path
+        while cur != root and not cur.exists():
+            missing.append(cur)
+            cur = cur.parent
+        if missing:
+            path.mkdir(parents=True, exist_ok=True)
+            created_dirs.extend(reversed(missing))
+
+    def track_file(path):
+        if path not in saved_files:
+            saved_files[path] = path.read_text(encoding="utf-8") if path.is_file() else None
+
+    def rollback():
+        for path, previous in reversed(list(saved_files.items())):
+            if previous is None:
+                path.unlink(missing_ok=True)
             else:
-                body = (
-                    f"# {args.title or cid}\n\n"
-                    f"## Identity\n\n"
-                    f"- Course ID: `{cid}`\n"
-                    f"- Scheduling role: `{args.role}`\n"
-                    f"- Contract state: {status}\n"
-                    f"- Local materials: `materials/{cid}/`\n"
-                )
-            if args.role == "tooling" and "Scheduling role:" not in body:
-                body = body.replace(f"- Course ID: `{cid}`", f"- Course ID: `{cid}`\n- Scheduling role: `tooling`", 1)
-            write_text(contract_path, body)
-        sources_path = course_dir / "sources.json"
-        if not sources_path.exists():
-            write_json(sources_path, {
-                "schema": 1,
-                "course_id": cid,
-                "updated_at": f"{on}T00:00:00Z",
-                "platform": None,
-                "channels": {},
-                "items": [],
-            })
-    contract_text = (root / contract_ref).read_text(encoding="utf-8")
-    parsed_title, _, materials = _parse_contract_meta(contract_text, cid)
-    title = args.title or parsed_title
-    entry = {
-        "course_id": cid,
-        "role": args.role,
-        "status": status,
-        "current_unit": args.unit or ("工具能力清单" if args.role == "tooling" else "待起点诊断"),
-        "mastery_summary": args.summary or "新接入课程，尚未记录学习证据",
-        "next_action": args.next or ("按需开启短会话完成工具清单验收" if args.role == "tooling"
-                                     else "按 course-onboarding 核验官方来源并完成起点诊断"),
-        "contract": contract_ref,
-    }
-    overrides = {}
-    if args.role == "tooling":
-        entry["confirmed_note_count"] = 0
-    else:
-        evidence_ref = f"learning-log/{cid}/evidence.md"
-        ev_path = root / evidence_ref
-        ev_path.parent.mkdir(parents=True, exist_ok=True)
-        if not ev_path.exists():
-            write_text(ev_path, f"# {cid} Evidence Index\n\n")
-        entry["evidence"] = evidence_ref
-    if args.with_baseline or (args.from_example == "engineering-workflow" and args.role == "independent"):
-        details_ref = f"state/details/{cid}.md"
-        det_path = root / details_ref
-        det_path.parent.mkdir(parents=True, exist_ok=True)
-        if not det_path.exists():
-            write_text(det_path, f"# {cid} — 能力轨道状态\n\n- Baseline: `pending`\n")
-        entry["details"] = details_ref
-        entry["baseline"] = "pending"
-        entry["consecutive_coding_sessions_without_evidence"] = 0
-    cov_dir = course_dir / "coverage"
-    if (cov_dir / "index.md").is_file():
-        module_files = sorted(p for p in cov_dir.glob("*.md") if p.name != "index.md")
-        if module_files:
-            first_mod = module_files[0]
-            if not args.unit:
-                entry["current_unit"] = first_mod.stem
-            entry["coverage_index"] = f"curriculum/{cid}/coverage/index.md"
-            entry["coverage_current"] = f"curriculum/{cid}/coverage/{first_mod.name}"
-            entry["status_detail"] = f"state/details/{cid}-status.md"
-            entry["progress"] = f"state/progress/{cid}.json"
-            progress = _build_initial_progress(root, entry)
-            overrides[cid] = progress
-            (root / entry["progress"]).parent.mkdir(parents=True, exist_ok=True)
-            (root / entry["status_detail"]).parent.mkdir(parents=True, exist_ok=True)
-            write_json(root / entry["progress"], progress)
-            write_text(root / entry["status_detail"], render_status(entry, progress, current_ids(root, entry)))
-    current["courses"].append(entry)
-    if args.role in ("primary", "secondary"):
-        current["cadence"][cid] = {"used": 0, "quota": 2 if args.role == "primary" else 1}
-    if args.focus or current["focus_course"] is None:
-        current["focus_course"] = cid
-    _ensure_registry_row(root, cid, title, contract_ref, materials, status)
-    return overrides, {"course": cid, "role": args.role, "status": status, "focus_course": current["focus_course"]}
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_text(path, previous)
+        for tree in reversed(created_trees):
+            if tree.exists():
+                shutil.rmtree(tree, ignore_errors=True)
+        for directory in reversed(created_dirs):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+
+    try:
+        if args.from_example:
+            copied = False
+            if not course_dir.exists():
+                ensure_dir(course_dir.parent)
+                shutil.copytree(src_example, course_dir)
+                created_trees.append(course_dir)
+                copied = True
+            sources_path = course_dir / "sources.json"
+            if sources_path.is_file():
+                manifest = read_json(sources_path)
+                if manifest.get("course_id") != cid:
+                    if not copied:
+                        track_file(sources_path)
+                    manifest["course_id"] = cid
+                    write_json(sources_path, manifest)
+        elif args.scaffold:
+            ensure_dir(course_dir)
+            contract_path = root / contract_ref
+            if not contract_path.exists():
+                tmpl = root / "curriculum/templates/COURSE.md"
+                if tmpl.is_file():
+                    body = tmpl.read_text(encoding="utf-8")
+                    body = body.replace("<Course Name>", args.title or cid)
+                    body = body.replace("<course-id>", cid)
+                    body = body.replace("<role>", args.role)
+                    body = body.replace("<status>", status)
+                else:
+                    body = (
+                        f"# {args.title or cid}\n\n"
+                        f"## Identity\n\n"
+                        f"- Course ID: `{cid}`\n"
+                        f"- Scheduling role: `{args.role}`\n"
+                        f"- Contract state: {status}\n"
+                        f"- Local materials: `materials/{cid}/`\n"
+                    )
+                track_file(contract_path)
+                write_text(contract_path, body)
+            sources_path = course_dir / "sources.json"
+            if not sources_path.exists():
+                track_file(sources_path)
+                write_json(sources_path, {
+                    "schema": 1,
+                    "course_id": cid,
+                    "updated_at": f"{on}T00:00:00Z",
+                    "platform": None,
+                    "channels": {},
+                    "items": [],
+                })
+        contract_text = (root / contract_ref).read_text(encoding="utf-8")
+        parsed_title, _, materials = _parse_contract_meta(contract_text, cid)
+        title = args.title or parsed_title
+        entry = {
+            "course_id": cid,
+            "role": args.role,
+            "status": status,
+            "current_unit": args.unit or ("工具能力清单" if args.role == "tooling" else "待起点诊断"),
+            "mastery_summary": args.summary or "新接入课程，尚未记录学习证据",
+            "next_action": args.next or ("按需开启短会话完成工具清单验收" if args.role == "tooling"
+                                         else "按 course-onboarding 核验官方来源并完成起点诊断"),
+            "contract": contract_ref,
+        }
+        overrides = {}
+        if args.role == "tooling":
+            entry["confirmed_note_count"] = 0
+        else:
+            evidence_ref = f"learning-log/{cid}/evidence.md"
+            ev_path = root / evidence_ref
+            ensure_dir(ev_path.parent)
+            if not ev_path.exists():
+                track_file(ev_path)
+                write_text(ev_path, f"# {cid} Evidence Index\n\n")
+            entry["evidence"] = evidence_ref
+        if args.with_baseline or (args.from_example == "engineering-workflow" and args.role == "independent"):
+            details_ref = f"state/details/{cid}.md"
+            det_path = root / details_ref
+            ensure_dir(det_path.parent)
+            if not det_path.exists():
+                track_file(det_path)
+                write_text(det_path, f"# {cid} — 能力轨道状态\n\n- Baseline: `pending`\n")
+            entry["details"] = details_ref
+            entry["baseline"] = "pending"
+            entry["consecutive_coding_sessions_without_evidence"] = 0
+        cov_dir = course_dir / "coverage"
+        if (cov_dir / "index.md").is_file():
+            module_files = sorted(p for p in cov_dir.glob("*.md") if p.name != "index.md")
+            if module_files:
+                first_mod = module_files[0]
+                if not args.unit:
+                    entry["current_unit"] = first_mod.stem
+                entry["coverage_index"] = f"curriculum/{cid}/coverage/index.md"
+                entry["coverage_current"] = f"curriculum/{cid}/coverage/{first_mod.name}"
+                entry["status_detail"] = f"state/details/{cid}-status.md"
+                entry["progress"] = f"state/progress/{cid}.json"
+                progress = _build_initial_progress(root, entry)
+                overrides[cid] = progress
+                prog_path = root / entry["progress"]
+                stat_path = root / entry["status_detail"]
+                ensure_dir(prog_path.parent)
+                ensure_dir(stat_path.parent)
+                track_file(prog_path)
+                track_file(stat_path)
+                write_json(prog_path, progress)
+                write_text(stat_path, render_status(entry, progress, current_ids(root, entry)))
+        current["courses"].append(entry)
+        if args.role in ("primary", "secondary"):
+            current["cadence"][cid] = {"used": 0, "quota": 2 if args.role == "primary" else 1}
+        if args.focus or current["focus_course"] is None:
+            current["focus_course"] = cid
+        reg_path = root / "curriculum/registry.md"
+        ensure_dir(reg_path.parent)
+        track_file(reg_path)
+        _ensure_registry_row(root, cid, title, contract_ref, materials, status)
+    except Exception:
+        rollback()
+        raise
+    return overrides, {"course": cid, "role": args.role, "status": status, "focus_course": current["focus_course"]}, rollback
 
 
 def write_item(root, current, args, on):
@@ -2057,11 +2112,11 @@ def run_writer(args, current, reviews, today):
     """Apply one writer command: validate, write state and views, then append any journal record."""
     root = args.root
     on = iso(getattr(args, "on", None)) or today.isoformat()
-    overrides, reviews_changed, journal, changes_state = None, False, None, True
+    overrides, reviews_changed, journal, changes_state, rollback = None, False, None, True, None
     if args.command == "course":
         result = write_course(current, args)
     elif args.command == "course-add":
-        overrides, result = write_course_add(root, current, args, on)
+        overrides, result, rollback = write_course_add(root, current, args, on)
     elif args.command == "objective":
         current["objective"] = args.text
         result = {"objective": args.text}
@@ -2096,8 +2151,15 @@ def run_writer(args, current, reviews, today):
             print(json.dumps({"errors": errors}, ensure_ascii=False, indent=2))
             return 1
     if changes_state:
-        errors, _ = publish(root, current, reviews, today.isoformat(), overrides, reviews_changed)
+        try:
+            errors, _ = publish(root, current, reviews, today.isoformat(), overrides, reviews_changed)
+        except Exception:
+            if rollback is not None:
+                rollback()
+            raise
         if errors:
+            if rollback is not None:
+                rollback()
             print(json.dumps({"errors": errors}, ensure_ascii=False, indent=2))
             return 1
         if args.command == "course" and getattr(args, "status", None) is not None:

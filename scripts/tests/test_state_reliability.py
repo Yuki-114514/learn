@@ -1309,10 +1309,15 @@ class InitTests(WorkspaceCase):
         self.assertEqual((payload["course"], payload["focus_course"]), ("linear-algebra", "linear-algebra"))
         self.assertTrue((self.root / "curriculum/linear-algebra/COURSE.md").is_file())
         self.assertTrue((self.root / "curriculum/linear-algebra/sources.json").is_file())
+        contract_text = (self.root / "curriculum/linear-algebra/COURSE.md").read_text(encoding="utf-8")
+        self.assertIn("- Course ID: `linear-algebra`", contract_text)
+        self.assertIn("- Scheduling role: `primary`", contract_text)
+        self.assertIn("- Contract state: onboarding", contract_text)
+        self.assertIn("- Local materials: `materials/linear-algebra/`", contract_text)
         registry_text = (self.root / "curriculum/registry.md").read_text(encoding="utf-8")
         reg_row = next(line for line in registry_text.splitlines() if "`linear-algebra`" in line)
         self.assertNotIn("##", reg_row)
-        self.assertIn("| — | `onboarding` |", reg_row)
+        self.assertIn("| `materials/linear-algebra/` | `onboarding` |", reg_row)
         self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
         # Add an example course and a custom capability track with baseline.
         obs = self.cli("course-add", "obsidian", "--role", "tooling", "--from-example", "obsidian", "--on", ON)
@@ -1370,6 +1375,81 @@ class InitTests(WorkspaceCase):
         drift_report = json.loads(drift_check.stdout)
         self.assertTrue(any("curriculum/registry.md: stanford-cs144 status is paused" in w
                             for w in drift_report["warnings"]), drift_report)
+
+    def test_parse_contract_meta_empty_local_materials_does_not_bleed_next_line(self):
+        title, role, materials = state._parse_contract_meta(
+            "# Demo Course\n\n- Scheduling role: `primary`\n- Local materials:\n\n## Official Sources\n",
+            "demo",
+        )
+        self.assertEqual((title, role, materials), ("Demo Course", "primary", "—"))
+
+    def test_course_add_scaffold_tooling_passes_tooling_resume(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        res = self.cli("course-add", "notes-tool", "--role", "tooling", "--title", "Notes Tool", "--scaffold", "--on", ON)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        contract = (self.root / "curriculum/notes-tool/COURSE.md").read_text(encoding="utf-8")
+        self.assertIn("- Course ID: `notes-tool`", contract)
+        self.assertIn("- Scheduling role: `tooling`", contract)
+        self.assertIn("- Contract state: ready", contract)
+        tr = self.cli("resume", "--mode", "tooling", "--course", "notes-tool")
+        self.assertEqual(tr.returncode, 0, tr.stdout + tr.stderr)
+        self.assertEqual(json.loads(tr.stdout)["course_id"], "notes-tool")
+        self.assertEqual(self.cli("check").returncode, 0, self.cli("check").stdout)
+
+    def test_course_add_is_atomic_on_cap_budget_preflight_and_coverage_errors(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        # 1. Over-cap summary/unit/next (--scaffold and --from-example) must roll back disk and registry.md.
+        before = snapshot(self.root)
+        for bad_flag, bad_val in (
+            ("--summary", "x" * (state.CELL_CAPS["mastery_summary"] + 5)),
+            ("--unit", "u" * (state.CELL_CAPS["current_unit"] + 5)),
+            ("--next", "n" * (state.CELL_CAPS["next_action"] + 5)),
+        ):
+            res = self.cli("course-add", "over-cap", "--role", "semester", "--scaffold", bad_flag, bad_val, "--on", ON)
+            self.assertNotEqual(res.returncode, 0, bad_flag)
+            self.assertIn("errors", json.loads(res.stdout))
+            self.assertEqual(snapshot(self.root), before, f"left disk dirty after {bad_flag}")
+        ex_res = self.cli(
+            "course-add", "cs144-copy", "--role", "semester", "--from-example", "stanford-cs144",
+            "--summary", "x" * (state.CELL_CAPS["mastery_summary"] + 5), "--on", ON,
+        )
+        self.assertNotEqual(ex_res.returncode, 0)
+        self.assertIn("errors", json.loads(ex_res.stdout))
+        self.assertEqual(snapshot(self.root), before)
+        # 2. Pre-existing coverage with you_are_here rolls back newly created log/progress/registry entries.
+        cov_dir = self.root / "curriculum/bad-cov/coverage"
+        cov_dir.mkdir(parents=True, exist_ok=True)
+        (self.root / "curriculum/bad-cov/COURSE.md").write_text(
+            "# Bad Cov\n\n- Course ID: `bad-cov`\n- Scheduling role: `semester`\n", encoding="utf-8"
+        )
+        (cov_dir / "index.md").write_text("# Index\n", encoding="utf-8")
+        (cov_dir / "m1.md").write_text("| `bad-cov.m1.c1` | core | you_are_here |\n", encoding="utf-8")
+        before_cov = snapshot(self.root)
+        cov_res = self.cli("course-add", "bad-cov", "--role", "semester", "--on", ON)
+        self.assertNotEqual(cov_res.returncode, 0)
+        self.assertIn("personal position marker", cov_res.stdout)
+        self.assertEqual(snapshot(self.root), before_cov)
+        # 3. Broken existing workspace (missing evidence file of existing course) rejects new course cleanly.
+        self.assertEqual(self.cli("course-add", "base-course", "--role", "primary", "--scaffold", "--on", ON).returncode, 0)
+        (self.root / "learning-log/base-course/evidence.md").unlink()
+        before_broken = snapshot(self.root)
+        broken_res = self.cli("course-add", "second-course", "--role", "semester", "--scaffold", "--on", ON)
+        self.assertNotEqual(broken_res.returncode, 0)
+        self.assertIn("errors", json.loads(broken_res.stdout))
+        self.assertEqual(snapshot(self.root), before_broken)
+        # Restore evidence and verify MEMORY.md 15 KB budget rejection is also atomic.
+        (self.root / "learning-log/base-course/evidence.md").write_text("# base-course Evidence Index\n\n", encoding="utf-8")
+        cur_path = self.root / "state/current.json"
+        cur = json.loads(cur_path.read_text(encoding="utf-8"))
+        cur["objective"] = "o" * (state.BUDGET - 400)
+        cur_path.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        before_budget = snapshot(self.root)
+        budget_res = self.cli("course-add", "over-budget", "--role", "semester", "--scaffold", "--on", ON)
+        self.assertNotEqual(budget_res.returncode, 0)
+        self.assertIn("15 KB", budget_res.stdout)
+        self.assertEqual(snapshot(self.root), before_budget)
 
 
 if __name__ == "__main__":
