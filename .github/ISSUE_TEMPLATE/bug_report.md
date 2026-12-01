@@ -12,8 +12,9 @@ assignees: ""
 
 - 操作系统：（如 macOS 14 / Ubuntu 24.04 / WSL2）
 - Python 版本：（运行 `python3 --version`）
-- 编码代理：（如 Claude Code / Codex / 其他）
+- 编码代理：（如 Antigravity / Claude Code / Codex / 其他）
 - 仓库分支或提交哈希：（运行 `git rev-parse --short HEAD`）
+- 若涉及平台同步或 Office 转 PDF，请注明测试场景：（离线夹具 / 真实平台或本机转换，以及所用后端）
 
 ## 复现步骤
 

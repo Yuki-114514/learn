@@ -60,8 +60,8 @@ HANDWRITING_BUNDLE_ID="org.example.handwriting-bridge" bash tools/ipad-handwriti
 # 可选：安装到 ~/Applications/手写共享.app（或双击 启动手写共享.command）
 bash tools/ipad-handwriting/install.sh
 
-# 运行读取脚本离线单元测试（跨平台可运行）
-python3 -B -m unittest tools/ipad-handwriting/test_read_current.py -v
+# 运行离线单元测试（跨平台可运行）
+python3 -B -m unittest tools/ipad-handwriting/test_read_current.py tools/ipad-handwriting/test_restart_script.py -v
 ```
 
 构建出的二进制还提供两个只读/合成模式：

@@ -4,13 +4,7 @@
 
 ## 首次使用（尚未初始化）
 
-如果当前工作区还没有 `state/current.json` 或 `curriculum/registry.md`，说明这是一个尚未初始化的学习实例。请先运行：
-
-```bash
-python3 scripts/learning_state.py init
-```
-
-该命令会自动探测本机 IANA 时区并生成零课程初始状态、`config/preferences.md`、`curriculum/registry.md` 与 `MEMORY.md`（详见 `state/README.md`）。如需直接启用随仓示例课程，可加 `--course <example-id>`；否则直接按 `course-onboarding` 接入第一门课程。
+如果当前工作区还没有 `state/current.json` 或 `curriculum/registry.md`，说明这是一个尚未初始化的学习实例。请先完整阅读 [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md)，按其中红线完成远程防误推配置、初始化（`python3 scripts/learning_state.py init`）与第一门课接入。
 
 ## 学一门课
 
@@ -26,5 +20,5 @@ python3 scripts/learning_state.py init
 | 接入新课程、阶段考核、课程项目启动 | `system/PROTOCOL.md` |
 | 管理课程本地资料、平台同步与作业截止 | `scripts/materials.py` 与 `docs/ADAPTER-GUIDE.md`（规则见 `system/PROTOCOL.md` §12） |
 | 看一下手写（可选，仅 macOS） | `tools/ipad-handwriting/read-current.py`（规则见 `system/PROTOCOL.md` §11） |
-| Obsidian 工具轨道短会话 | `system/PROTOCOL.md` §3 的简化启动例外 |
+| 工具轨道短会话（如启用了 Obsidian） | `system/PROTOCOL.md` §3 的简化启动例外 |
 | 学习者要看进度或做复盘 | `MEMORY.md`，需要细节时再读 `system/PROTOCOL.md` |

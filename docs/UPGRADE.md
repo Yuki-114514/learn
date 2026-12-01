@@ -10,19 +10,22 @@
 
 | 归属 | 路径 | 规则 |
 |---|---|---|
-| **模板拥有**（由公开模板跟踪，通过 `git merge upstream/main` 更新） | `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`LICENSE`、`system/PROTOCOL.md`、`system/start-panel.html`、`system/close-panel.html`、`system/preferences.template.md`、`system/platform.template.json`、`.claude/skills/**`、`.agents/**`、`.github/**`、`scripts/**`（含 `scripts/adapters/canvas_rest.py` 与同步/转换/合规脚本）、`tools/ipad-handwriting/**`（可选，仅 macOS）、`state/README.md`、`curriculum/README.md`、`curriculum/templates/**`、`curriculum/examples/**`、`docs/QUICKSTART.md`、`docs/UPGRADE.md`、`docs/FAQ.md`、`docs/ADAPTER-GUIDE.md`、`README.md`、`README.en.md`、`.gitignore` | 永不含个人进度或私有机密；学习者不要直接修改（示例课程须复制到 `curriculum/<id>/` 后再改） |
+| **模板拥有**（由公开模板跟踪，通过 `git merge upstream/main` 更新） | `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`LICENSE`、`system/PROTOCOL.md`、`system/start-panel.html`、`system/close-panel.html`、`system/preferences.template.md`、`system/platform.template.json`、`.claude/skills/**`、`.agents/**`、`.github/**`、`scripts/**`（含 `scripts/adapters/canvas_rest.py` 与同步/转换/合规脚本）、`tools/ipad-handwriting/**`（可选，仅 macOS 14+）、`state/README.md`、`curriculum/README.md`、`curriculum/templates/**`、`curriculum/examples/**`、`docs/AGENT-SETUP.md`、`docs/UPGRADE.md`、`docs/FAQ.md`、`docs/ADAPTER-GUIDE.md`、`README.md`、`README.en.md`、`.gitignore` | 永不含个人进度或私有机密；学习者不要直接修改（示例课程须复制到 `curriculum/<id>/` 后再改） |
 | **实例拥有（入个人私有 git）**（公开模板永不跟踪，由 `init` / 写命令 / 会话生成） | `MEMORY.md`、`config/preferences.md`、`config/platform.json`、`config/deadlines.manual.json`、`config/adapters/**`、`state/current.json`、`state/reviews.json`、`state/attempts.jsonl`、`state/sessions.jsonl`、`state/progress/**`、`state/details/**`、`learning-log/**`、`curriculum/registry.md`、`curriculum/<学习者课程>/**`（位于 `templates/` 与 `examples/` 之外）、`notes/**` | 与模板路径零重叠，合并上游更新不产生冲突；`state/` 下只用 `scripts/learning_state.py` 写命令修改，`config/preferences.md` 与 `config/platform.json` 可手改（严禁写入令牌/Cookie/密码） |
-| **本地忽略（永不入任何 git）** | `materials/**`（含 `materials/_sync/**`、`materials/deadlines.json`、`materials/DEADLINES.md`、`materials/STATUS.md`）、`output/**`、`tmp/**`、`__pycache__/**`、`.obsidian/**`、`*.pdf`、`*.ppt`、`*.pptx`、`*.doc`、`*.docx`、`.privacy-patterns.local` | 版权资料、同步缓存、生成视图、临时产物与本地私有脱敏词表只留在本地磁盘 |
+| **本地忽略 / 公开仓禁入** | `materials/**`（含 `materials/_sync/**`、`materials/deadlines.json`、`materials/DEADLINES.md`、`materials/STATUS.md`）、`output/**`、`tmp/**`、`__pycache__/**`、`.obsidian/**`、`plans/**`、`inspiration/**`、`.kilo/**`、`.tmp.drivedownload/**`、`.tmp.driveupload/**`、`*.pdf`、`*.ppt`、`*.pptx`、`*.doc`、`*.docx`、`.privacy-patterns.local` | 版权资料、同步缓存、生成视图、临时/云盘产物与个人目录只留在本地或被公开安全守卫拦截 |
 
 ---
 
 ## 2. 合并上游模板更新（学习者）
 
-如果你按 [QUICKSTART.md](./QUICKSTART.md) 用 `git clone` 绑定了 `upstream` 远程分支，升级只需：
+如果你按 [AGENT-SETUP.md](./AGENT-SETUP.md) 用 `git clone` 绑定了 `upstream`（且已用 `git remote set-url --push upstream DISABLED` 与 `git branch --unset-upstream` 禁用向公开模板推送），升级只需：
 
 ```bash
 # 确保工作区干净
 git status
+
+# 确认 upstream 推送已禁用（防止误推个人记录到公开模板）
+git remote -v
 
 # 拉取并合并公开模板最新提交
 git fetch upstream
@@ -41,7 +44,7 @@ python3 scripts/learning_state.py render --write
 python3 scripts/learning_state.py check
 ```
 
-> **若通过 GitHub “Use this template” 建仓**：两个仓库没有共同祖先，可添加 `upstream` 后按目录审阅差异，手动复制或 `git checkout upstream/main -- system/ .claude/ .agents/ scripts/ docs/ AGENTS.md state/README.md curriculum/templates/ curriculum/examples/` 再运行上述校验命令。
+> **若你的本地仓库未保留上游提交历史**：可先添加 `git remote add upstream https://github.com/Yuki-114514/learn.git` 并禁用其 push 地址（`git remote set-url --push upstream DISABLED`），拉取后按模板拥有路径审阅差异，手动覆盖或 `git checkout upstream/main -- system/ .claude/ .agents/ scripts/ docs/ AGENTS.md state/README.md curriculum/templates/ curriculum/examples/` 再运行上述校验命令。
 
 ---
 
@@ -91,7 +94,9 @@ python3 scripts/learning_state.py check
    python3 scripts/check_public_safety.py --staged
    python3 scripts/validate_gate_evidence.py --self-test
    python3 scripts/check_adapter.py --fixture-dir scripts/tests/fixtures/adapter_sample
+   bash -n scripts/nightly-sync.sh
    python3 -B -m unittest discover -s scripts/tests -v
+   python3 -B -m unittest tools/ipad-handwriting/test_read_current.py tools/ipad-handwriting/test_restart_script.py -v
    python3 scripts/materials.py check
    ```
 5. **跨 Python 版本确认**：在 Python 3.9 与最新稳定版 Python 上均运行全部测试，确认无 3.10+ 专属语法残留，再推送到公开分支。

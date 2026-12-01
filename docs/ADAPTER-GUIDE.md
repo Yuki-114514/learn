@@ -8,7 +8,7 @@
 
 > **重要安全警告**
 > 1. `config/platform.json` 中的 `command` 字段会作为本地可执行命令运行（`subprocess.run`）。**只运行你自己编写或完整审计过的适配器程序**，切勿直接配置来历不明的脚本或二进制文件。
-> 2. **编码代理（Claude Code / Codex 等）不得索要、代填、保存或回显你的平台令牌、Cookie 或密码。** 凭据只能由学习者本人在自己的终端中通过环境变量或系统钥匙串配置。
+> 2. **编码代理（Antigravity / Claude Code / Codex 等）不得索要、代填、保存或回显你的平台令牌、Cookie 或密码。** 凭据只能由学习者本人在自己的终端中通过环境变量或系统钥匙串配置。
 > 3. 绝不把令牌、密码、Cookie 或带签名的临时下载链接写入 `config/platform.json`、`curriculum/<课>/sources.json`、`materials/deadlines.json` 或任何 git 提交中。
 
 ---
@@ -47,17 +47,19 @@ python3 scripts/materials.py status --write
 
 - **核心流水线（模板仓库提供，随上游更新）**：
   - `scripts/download_guard.py`：仅 HTTPS + 域名白名单 + 跨主机重定向剥离 `Authorization`/`Cookie` + 200 MiB 上限 + 拒 HTML 登录页 + `%PDF-` 魔数校验 + `os.link` 独占落盘（保护本地手写批注）。
-  - `scripts/platform_sync.py`：按学期起止日期识别本学期（重叠学期拒绝猜测）、多通道故障隔离、5 类自动分类、策略作废、同名替换与版本历史、SHA-256 去重、并发锁（`materials/_sync/sync.lock`）、未接入课程提醒（`unregistered`）。
+  - `scripts/platform_sync.py`：按学期起止日期识别本学期（重叠学期拒绝猜测）、完整文件通道隔离（`files`、`folders`、`discussion_topics` 及所有 `folder:*` 均无报错才允许标 `missing_remote`）、5 类自动分类、策略作废、同名替换与版本历史、SHA-256 去重、并发锁（`materials/_sync/sync.lock`）、未接入课程提醒（`unregistered`）。
   - `scripts/deadlines.py`：拉取本学期作业截止并剥离分数/评语/题面、合并 `config/deadlines.manual.json` 与本地“已线下提交”标记、全课失败时不覆盖旧快照。
-  - `scripts/convert_materials.py`：可插拔 Office 转 PDF（`macos-office` / `libreoffice` / `none`）及统一页数、可见幻灯片数、非空白抽检与 3 次失败停止重试。
-  - `scripts/nightly-sync.sh`：夜间无界面串联脚本。
+  - `scripts/convert_materials.py`：可插拔 Office 转 PDF（`macos-office` / `libreoffice` / `none`）、staging 超时保护、非阻塞转换锁（`materials/_sync/convert.lock`，冲突退出码 `2`）、写回清单前加 `sync_lock` 重读，以及页数/可见幻灯片数/非空白抽检与 3 次失败停止重试。
+  - `scripts/nightly-sync.sh`：夜间无界面串联脚本（同步或转换遇锁冲突退出码 `2` 时立即中止）。
 - **适配器（官方参考实现或学习者自写）**：
-  - 随仓附带标准 Canvas LMS REST 参考适配器：`scripts/adapters/canvas_rest.py`。
+  - 随仓附带标准 Canvas LMS REST 参考适配器：`scripts/adapters/canvas_rest.py`（当前仅通过合成离线夹具测试，尚未在真实 Canvas 平台验证）。
   - 学习者自写的本校适配器放在实例目录 `config/adapters/<school>.py`（不限语言，任何可执行程序均可），合并上游模板更新时零冲突。
 
 ---
 
 ## 三、开箱配置：Canvas REST 参考适配器
+
+> **当前验证状态**：`scripts/adapters/canvas_rest.py` 目前**仅通过合成离线夹具与单元测试验证，尚未在真实 Canvas 平台上实测**。首次接入本校 Canvas 前，请务必按第六节在自己终端先执行干跑与单课冒烟验证。
 
 如果你的学校使用标准 Canvas LMS（且允许学生生成 Personal Access Token）：
 
@@ -127,7 +129,7 @@ python3 scripts/deadlines.py mark-offline <course-id> <remote_id> --undo
 
 ## 五、用 AI Agent 为本校平台编写适配器
 
-你可以用 Claude Code 或 Codex 在实例目录 `config/adapters/<school>.py` 编写本校适配器：
+你可以用编码代理（如 Antigravity / Claude Code / Codex 等）在实例目录 `config/adapters/<school>.py` 编写本校适配器：
 
 ### 第 1 步：准备脱敏 JSON 样本
 
@@ -183,8 +185,8 @@ python3 scripts/check_adapter.py --config config/platform.json --test-download <
 
 在 `config/platform.json` 的 `converter.backend` 或命令行 `--backend` 指定：
 
-- `macos-office`（macOS 优先推荐）：调用本机 Microsoft PowerPoint / Word 沙盒导出，排版还原度最高。
-- `libreoffice`（Linux / WSL / 无 Office 的 macOS 可显式启用）：使用隔离临时配置的 `soffice --headless --convert-to pdf`。**已知限制**：LibreOffice 导出含 SmartArt 的 PPTX 曾出现元素错位，使用该后端时建议抽查关键图表页。
+- `macos-office`（macOS 优先推荐）：调用本机 Microsoft PowerPoint / Word 沙盒导出，排版还原度最高（受本机 Office 安装与 macOS 沙盒授权影响，内置 30 秒 staging 超时保护）。
+- `libreoffice`（Linux / WSL / 无 Office 的 macOS 可显式启用）：使用隔离临时配置的 `soffice --headless --convert-to pdf`。**验证状态与已知限制**：该后端目前**仅通过模拟单元测试验证，未经跨平台实机批量验证**；LibreOffice 导出含 SmartArt 的 PPTX 曾出现元素错位，使用该后端时建议抽查关键图表页。
 - `none`：跳过转换。
 - 无论哪种后端，都会校验 `pdfinfo` 页数（`.pptx` 核对可见幻灯片数）及 `pdftoppm` 首/中页非空白；连续失败 3 次自动标为 `convert_abandoned`，在 `materials/STATUS.md` 提示人工处理。
 

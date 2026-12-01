@@ -17,7 +17,7 @@
 
 请始终遵守 [docs/UPGRADE.md](./docs/UPGRADE.md) 的模板/实例归属边界，**绝不提交**以下内容：
 
-1. **个人实例文件**：`MEMORY.md`、`config/**`、`state/*.json`、`state/*.jsonl`、`state/progress/**`、`state/details/**`、`learning-log/**`、`curriculum/registry.md`、`notes/**`。
+1. **个人实例与本地工作目录**：`MEMORY.md`、`config/**`、`state/*.json`、`state/*.jsonl`、`state/progress/**`、`state/details/**`、`learning-log/**`、`curriculum/registry.md`、`notes/**`、`plans/**`、`inspiration/**`、`.kilo/**`、`.obsidian/**`、`.tmp.drivedownload/**`、`.tmp.driveupload/**`。
 2. **凭据与隐私信息**：任何 API Token、Cookie、密码、带签名的临时下载链接（如 `verifier=` / `access_token=`）、本机家目录路径或个人真实邮箱/学号/姓名。
 3. **受版权或学术诚信保护的材料**：教材或讲义 PDF/PPT/DOC 原件、未授权镜像以及课程作业解答。
 
@@ -26,8 +26,8 @@
 ## 三、开发与提交约定
 
 - **零第三方 Python 依赖 + Python 3.9 兼容**：`scripts/` 下的全部核心与同步脚本仅使用 Python 3.9+ 标准库；请避免使用 Python 3.10+ 专属语法（如 `X | Y` 类型注解、`match`/`case`）。
-- **保持符号链接有效**：不要破坏根目录 `CLAUDE.md -> AGENTS.md` 及 `.agents/skills/*` 指向 `.claude/skills/*` 的相对符号链接。
-- **纯离线测试**：所有单测与合规检查必须完全离线、可重复，严禁在测试中访问真实学校平台或依赖真实凭据。
+- **保持符号链接有效**：不要破坏根目录 `CLAUDE.md -> AGENTS.md` 及全部 9 个 `.agents/skills/*`（含 `learn`）指向 `../../.claude/skills/*` 的相对符号链接。
+- **纯离线测试**：所有单测与合规检查必须完全离线、可重复，严禁在测试中访问真实学校平台或依赖真实凭据；未经实机/真实平台验证的能力须在文档中如实标注。
 - **原子提交（Conventional Commits）**：每次提交只做一件事，主题行使用祈使语气且不超过 72 字符（如 `fix(state): handle empty local materials field`）。
 
 ---
@@ -48,9 +48,13 @@ python3 scripts/materials.py check
 # 3. 适配器离线样本合规校验与脚本语法检查
 python3 scripts/check_adapter.py --fixture-dir scripts/tests/fixtures/adapter_sample
 bash -n scripts/nightly-sync.sh
+bash -n tools/ipad-handwriting/build.sh tools/ipad-handwriting/install.sh \
+  tools/ipad-handwriting/启动手写共享.command tools/ipad-handwriting/重启iPad.command
 
 # 4. 全量离线单元测试（建议同时在 Python 3.9 与最新稳定版运行）
 python3 -B -m unittest discover -s scripts/tests -v
+python3 -B -m unittest tools/ipad-handwriting/test_read_current.py \
+  tools/ipad-handwriting/test_restart_script.py -v
 ```
 
 ### 额外检查（按改动类型）
