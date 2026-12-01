@@ -1,116 +1,37 @@
-# learn — Evidence-Based AI Learning Protocol & State Engine
+# learn
 
 [中文](./README.md) | **English**
 
-> **Public protocol & template repository (no personal learning data).** Clone once, run `init` to create your own private state layer, and stay up to date with `git merge upstream/main` without conflicts. Detailed protocol and workflow docs are currently written in Chinese.
+> Detailed protocols and guides in this repository are currently maintained in Chinese.
 
----
+## Why I Built This
 
-## What It Solves
+I have always been a fairly lazy person who hates formalism. To me, you should set a clear goal first, and once it is set, cut out every extra motion unrelated to that goal. After starting college, though, I felt lost for a long time—unsure what these courses meant, what those pointless activities were for, or what I should be doing. Even when I forced myself to follow the classes, most instructors, textbooks, and slides did not speak plainly—they sounded bureaucratic and skipped steps. I felt mental energy should go to the words that actually get to the heart of an idea rather than filtering out fluff and filling in missing steps, so in the end I just fit myself to exam question patterns and got by. After two years like that, it felt like I had learned nothing in college and wasted good years, so I wrote this project to actually learn something for real.
 
-Long-term learning in a plain chat window tends to confuse smooth explanations with mastery, lose cross-session context, skip official syllabus order, and rush into projects without verified prerequisites.
+For me, whether I have truly learned something is decided by something inside. Once it crosses the threshold, you can feel with real confidence that you have got it.
 
-This system enforces four auditable constraints:
+What this setup does is help you tell whether you have actually crossed that threshold: following along smoothly does not count—working it out on your own without hints does. In day-to-day use, lectures and practice sessions are kept separate. Before a new topic starts, the prerequisites it relies on are briefly reviewed in plain language; new ideas are explained before introducing names and symbols, and processes that are hard to picture are walked through with step-by-step animations. Finishing a lesson only marks it as taught; it only counts as verified when you solve a fresh problem on your own in a later practice session without looking at notes or hints. Where each course stands, what is still shaky, and which review items are waiting all live in local files rather than chat memory. If you want to learn something without an existing course, you can ask the agent to check real sources and draft an outline for your approval first. If you are in school, you can also hook up your school platform to sync course files, convert slides to PDF, and surface upcoming assignment deadlines in the session panel.
 
-1. **Course Contracts (`COURSE.md`)**: Lock official syllabus order, coverage checklists, assignments, and project milestones. Agents cannot silently drop or reorder units; missing prerequisites run as explicit short `bridge` detours.
-2. **Evidence Discipline**: Distinguishes `untaught`, `taught`, and `verified` (`M0`–`M6`). If the agent reveals an answer during correction, that attempt is marked `taught-not-verified` and requires an independent non-isomorphic retest; leaked prompts are marked `invalid-contaminated`.
-3. **Local State Engine (`scripts/learning_state.py`)**: Validates and writes focus course, progress, spaced review queues, attempt/session logs, and generated `MEMORY.md` views rather than relying on model memory.
-4. **Hard Gate Verification (`scripts/validate_gate_evidence.py`)**: Project starts and module/course completions require structured evidence JSON validated with exit code `0`.
+## Getting Started
 
----
+This is a public template repository with no personal data; your own progress and logs stay in your local directory or private repository. It requires Python 3.9+ (standard library only, zero third-party Python dependencies) on macOS or Linux (use WSL on Windows).
 
-## 5-Minute Quickstart (Bring Your Own Course)
+You do not need to memorize any CLI commands. Clone this repository, open your AI coding agent in the repo root, and send it this prompt:
 
-```bash
-# 1. Clone the template and bind your own private repo as origin
-git clone https://github.com/Yuki-114514/learn.git my-learn
-cd my-learn
-git remote rename origin upstream
-git remote add origin <your-private-repo-url>
+> Please read `docs/AGENT-SETUP.md` first, initialize this learning workspace for me, and help me onboard my first course. If what I want to learn has no official course, ask about my goals, background, and time first, then check real sources and draft an outline for me to review. Never ask for or store any of my platform passwords or tokens, and never push personal records to the public repository.
 
-# 2. Initialize a zero-course workspace (auto-detects local IANA timezone)
-python3 scripts/learning_state.py init
+Exact setup commands, push-safety steps, and guardrails are in [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md).
 
-# 3. Scaffold your first course contract & manifest
-python3 scripts/learning_state.py course-add linear-algebra \
-  --role primary --status onboarding --title "Linear Algebra" --scaffold
+## Which Agent to Use
 
-# 4. Validate state and manifests
-python3 scripts/learning_state.py check
-python3 scripts/materials.py check
-```
+If you are new to this setup, start with **Antigravity**: it is strong at generating step-by-step animations, has a lower entry barrier than Claude Code, and explains things in plain language. Its weakness is being too eager to agree with the user, which is exactly why this repo logs every attempt and hint level as evidence. In my own workflow, pairing Antigravity with Claude Code works best.
 
-- **Read-only examples**: `curriculum/examples/` includes 4 sanitized reference courses (`algorithms-princeton`, `stanford-cs144`, `engineering-workflow`, `obsidian`). Copy one into your own instance via `--from-example <id>` (never edit `curriculum/examples/` directly).
-- **Isolated demo sandbox**: To preview populated review queues and metrics, clone into a **separate temporary directory** and run `python3 scripts/learning_state.py init --demo`. For safety, `init --demo` refuses to run (even with `--force`) whenever `state/current.json` or `state/reviews.json` already exists.
-- **Session habits**: Start undecided sessions with the 4 attention tiers (`light` / `standard` / `deep` / `delegate`) via `panel --format text` or `--render-html`; pause anytime to save a resume point and pre-generate next session's opening problem. `auto_commit_on_close` defaults to `false` in `config/preferences.md` (and never auto-pushes).
+Agent support: [Pending end-to-end verification]
 
----
+## Documentation
 
-## Materials, Manual Deadlines & University LMS Sync
-
-- **Zero-API manual path**: Archive local PDFs/slides into git-ignored `materials/` via `scripts/materials.py add`, track missing textbooks via `want`, and manage deadlines in git-tracked `config/deadlines.manual.json` via `scripts/deadlines.py add` / `done` / `render --write`.
-- **University LMS adapter layer (Adapter Protocol v1)**: `scripts/platform_sync.py`, `scripts/deadlines.py`, `scripts/download_guard.py`, `scripts/convert_materials.py`, `scripts/check_adapter.py`, and `scripts/nightly-sync.sh` decouple generic sync/safety logic from school-specific adapters.
-  - Ships with a reference Canvas REST adapter (`scripts/adapters/canvas_rest.py`); custom school adapters live in instance-owned `config/adapters/`.
-  - Supports offline paper hand-in markers (`deadlines.py mark-offline`), channel failure isolation, numeric-only `supersede_new_ids_below` + `supersede_before_date`, and optional Office-to-PDF conversion (`macos-office` / opt-in `libreoffice` / `none`).
-  - See [docs/ADAPTER-GUIDE.md](./docs/ADAPTER-GUIDE.md) for the security warnings, protocol spec, and AI-assisted adapter authoring workflow.
-
----
-
-## Supported Agents & Requirements
-
-- **Claude Code**: Auto-loads `CLAUDE.md` (symlink to `AGENTS.md`) and `.claude/skills/`.
-- **Codex**: Auto-loads `AGENTS.md` and `.agents/skills/`.
-- **Other coding agents**: Direct the agent to read `AGENTS.md` first, then load `system/PROTOCOL.md` and relevant skills on demand.
-- **OS**: macOS and Linux (use WSL on Windows).
-- **Runtime**: All core, sync, deadline, and adapter scripts use **Python 3.9+ standard library only** (zero third-party Python dependencies). `scripts/build-algorithms-coverage.mjs` requires Node.js only if refreshing the example Algorithms index offline.
-
----
-
-## Template vs. Instance Isolation
-
-- **Template-owned** (updated via `git merge upstream/main`): `AGENTS.md`, `CLAUDE.md`, `system/`, `.claude/skills/`, `.agents/skills/`, `.github/`, `scripts/`, `tools/ipad-handwriting/` (optional, macOS 14+ USB iPad handwriting bridge), `state/README.md`, `curriculum/templates/`, `curriculum/examples/`, `docs/`, `CONTRIBUTING.md`, `README*.md`, `.gitignore`.
-- **Instance-owned** (tracked only in your private repo, never in the public template): `MEMORY.md`, `config/` (`preferences.md`, `platform.json`, `deadlines.manual.json`, `adapters/` — never store tokens/cookies/passwords), `state/{current.json,reviews.json,*.jsonl,progress/,details/}`, `curriculum/registry.md`, `curriculum/<your-course>/`, `learning-log/`, `notes/`.
-- **Git-ignored local artifacts**: `materials/`, `output/`, `tmp/`, `*.pdf`, `*.ppt*`, `*.doc*`, `.privacy-patterns.local`.
-
----
-
-## Quick Command Reference
-
-| Command | Purpose |
-|---|---|
-| `python3 scripts/learning_state.py init [--timezone TZ] [--course ID]` | Initialize zero-course workspace (or copy an example course) |
-| `python3 scripts/learning_state.py course-add <id> --role R --scaffold` | Create a new course contract/manifest and register it |
-| `python3 scripts/learning_state.py course <id> --status paused\|active` | Pause (freeze reviews), resume, or update dashboard cells |
-| `python3 scripts/learning_state.py progress-sync <id>` | Backfill new coverage items as `untaught` without deleting evidence |
-| `python3 scripts/learning_state.py check` | Validate state schema, references, length caps, logs, and views |
-| `python3 scripts/learning_state.py panel --format text` | Render numbered plain-text opening panel for terminal agents |
-| `python3 scripts/learning_state.py metrics` | Summarize cold-test pass rates, slip ratios, and tier time |
-| `python3 scripts/materials.py add <id> <file> --category C --title T` | Archive and hash local course materials |
-| `python3 scripts/deadlines.py add <id> --name N --due ISO && ... render --write` | Track manual deadlines in `config/deadlines.manual.json` |
-| `python3 scripts/check_adapter.py --fixture-dir <dir> \| --config <cfg>` | Verify adapter protocol & privacy compliance offline |
-| `python3 scripts/validate_gate_evidence.py <record.json>` | Validate hard gate JSON before project start or completion |
-| `python3 scripts/check_public_safety.py [--staged]` | Public-repo maintainer privacy & hygiene guard |
-
----
-
-## Documentation (Chinese)
-
-- Quickstart: [docs/QUICKSTART.md](./docs/QUICKSTART.md)
-- University LMS Sync & Adapter Guide: [docs/ADAPTER-GUIDE.md](./docs/ADAPTER-GUIDE.md)
-- Upgrade, File Ownership & Maintainer Checklist: [docs/UPGRADE.md](./docs/UPGRADE.md)
-- Glossary & FAQ: [docs/FAQ.md](./docs/FAQ.md)
-- State Schema & CLI Reference: [state/README.md](./state/README.md)
-- Full Operating Protocol: [system/PROTOCOL.md](./system/PROTOCOL.md)
-- Contributing Guide: [CONTRIBUTING.md](./CONTRIBUTING.md)
-
----
-
-## Safety & Boundaries
-
-- Never commit tokens, cookies, passwords, personal identifiers, or unredacted `MEMORY.md` / `learning-log/` to a public repository.
-- Never distribute copyrighted textbooks, slides, or honor-code-protected homework solutions.
-- Passing static checks or code tests is distinct from independent learner mastery.
-
-## License
-
-The protocols, scripts, and template files in this repository are licensed under the [MIT License](./LICENSE). Referenced third-party public course materials, textbooks, and external tools remain subject to their respective copyrights and terms.
+- Agent setup and guardrails (Chinese): [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md)
+- University LMS sync, manual deadlines & adapter guide (Chinese): [docs/ADAPTER-GUIDE.md](./docs/ADAPTER-GUIDE.md)
+- Template upgrades, file ownership & preferences (Chinese): [docs/UPGRADE.md](./docs/UPGRADE.md)
+- Glossary & FAQ (Chinese): [docs/FAQ.md](./docs/FAQ.md)
+- Full protocol & state reference (Chinese): [system/PROTOCOL.md](./system/PROTOCOL.md) · [state/README.md](./state/README.md) · [CONTRIBUTING.md](./CONTRIBUTING.md) · [MIT License](./LICENSE)
