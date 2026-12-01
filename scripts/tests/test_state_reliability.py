@@ -361,9 +361,9 @@ class ReliabilityTests(WorkspaceCase):
         self.assertIn(course["course_id"], error)
 
     def test_past_dates_ignore_exercise_numbers_and_recent_or_future_dates(self):
-        on = "2026-11-17"
-        self.assertEqual(state.past_dates("作业6（5.2.3–5.6.5）11-06 23:59；作业5（5-5至5-10）11-17截止", on), ["2026-11-06"])
-        self.assertEqual(state.past_dates("HW8(11-16)、HW9(11-23)；ex10-5；期中2026-10-30", on), ["2026-10-30"])
+        on = "2026-04-15"
+        self.assertEqual(state.past_dates("作业2（5.2.3–5.6.5）04-03 23:59；作业3（5-5至5-10）04-15截止", on), ["2026-04-03"])
+        self.assertEqual(state.past_dates("HW2(04-14)、HW3(04-22)；ex10-5；测验2026-03-28", on), ["2026-03-28"])
         self.assertEqual(state.past_dates("在notes新建2026-01-08-数据结构笔记", on), [])
         self.assertEqual(state.past_dates("假期 01-05 复课", "2026-12-20"), [])
         self.assertEqual(state.past_dates("12-28 截止", "2027-01-05"), ["2026-12-28"])
