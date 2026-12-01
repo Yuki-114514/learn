@@ -18,28 +18,36 @@
 
 ## 二、第 1 步：准备学习者本地工作区
 
-如果学习者尚未克隆，或刚克隆完公开模板但还没改好远程配置，按以下两条路径之一执行：
+**克隆之前先问学习者 3 个问题**（不要直接往未知目录克隆或擅自推送）：
+
+1. 仓库准备放在本机哪个目录（如 `~/learn` 或 `~/Projects/my-learn`）？
+2. 有没有自己的空私有仓库？（有则走路径 A；没有也完全可以，先走路径 B 本地使用，以后随时能补。）
+3. 第一门想学什么？（有现成学校/公开课，还是无现成课程的自学专题/代码库/项目？）
+
+拿到目录与仓库选项后，按以下两条路径之一克隆并锁死公开模板远程：
 
 ### 路径 A：绑定学习者自己的私有仓库（推荐，便于换机备份）
 
 ```bash
-git clone https://github.com/Yuki-114514/learn.git my-learn
-cd my-learn
+git clone https://github.com/Yuki-114514/learn.git <目标目录>
+cd <目标目录>
 
 # 保留公开模板为 upstream（仅拉取），彻底禁用向公开模板推送
 git remote rename origin upstream
 git remote set-url --push upstream DISABLED
 git branch --unset-upstream
 
-# 绑定学习者自己的空私有仓库为 origin（首次推送由学习者本人确认）
+# 绑定学习者自己的空私有仓库为 origin（代理只配远程，不代推）
 git remote add origin <学习者的私有仓库地址>
 ```
+
+首次推送由学习者本人在终端确认后执行 `git push -u origin main`，代理不要代为推送。
 
 ### 路径 B：暂不建私有仓库，仅本地使用
 
 ```bash
-git clone https://github.com/Yuki-114514/learn.git my-learn
-cd my-learn
+git clone https://github.com/Yuki-114514/learn.git <目标目录>
+cd <目标目录>
 
 git remote rename origin upstream
 git remote set-url --push upstream DISABLED
@@ -47,6 +55,18 @@ git branch --unset-upstream
 ```
 
 之后随时可以补 `git remote add origin <私有仓库地址>`；日后合并模板更新均运行 `git fetch upstream && git merge upstream/main`（见 [UPGRADE.md](./UPGRADE.md)）。
+
+### 环境与符号链接自检
+
+克隆后立刻检查 Python 版本与仓内符号链接是否完整：
+
+```bash
+python3 --version                                  # 需 Python 3.9+
+test -L CLAUDE.md && readlink CLAUDE.md            # 应指向 AGENTS.md
+ls -l .agents/skills                               # 9 个 skill 均应指向 ../../.claude/skills/<name>
+```
+
+如果任何符号链接变成了普通文本文件（例如在禁用 symlink 的环境里克隆），先提醒学习者在 macOS / Linux / WSL 下开启 symlink 重新克隆，不要手动复制两份 skill。
 
 ---
 
@@ -91,6 +111,8 @@ python3 scripts/learning_state.py check
    - 运行 `python3 scripts/learning_state.py course-add <id> --role primary --status onboarding --scaffold`（会保留已有 `COURSE.md`、补齐 `sources.json` 并自动初始化 `state/progress/<id>.json`）；后续展开新模块时运行 `python3 scripts/learning_state.py progress-sync <id>`；
    - 运行 `check` 与 `materials.py check`，再执行起点诊断。
 
+> **覆盖表 ID 格式要求（情况 A 与情况 B 通用）**：覆盖表第一列条目 ID 必须使用带点三段格式 `<course-id>.<module>.<item>`（例如 `rust-async.m01.k01`），完整格式参照 [stanford-cs144.check0.md](../curriculum/examples/stanford-cs144/coverage/stanford-cs144.check0.md)。使用非带点格式（如 `m01-k1`）会导致 `progress` 解析为 0 条；运行 `learning_state.py check` 时若看到 0 条目告警，先修正覆盖表 ID 再重跑 `progress-sync <id>`。
+
 ### 情况 C：参照随仓只读示例课程
 
 `curriculum/examples/` 提供 4 份只读示例：`algorithms-princeton`、`stanford-cs144`、`engineering-workflow`（能力轨道）、`obsidian`（工具轨道）。需要启用时复制到学习者实例目录，**不要直接改示例目录**：
@@ -104,7 +126,16 @@ python3 scripts/learning_state.py course-add algorithms-princeton \
 
 ---
 
-## 五、日常会话速查（供代理执行）
+## 五、第 4 步：完成交接，进入日常学习
+
+初始化和首门课接入完成后，做最后两项收尾再交给学习者：
+
+1. 核对 `.claude/skills/` 下 9 个 skill（及 `.agents/skills/` 下对应符号链接）完整存在，且 `python3 scripts/learning_state.py check` 返回 `"ok": true`（无未解释的 0 条目告警）。
+2. **明确提醒学习者**：接下来请在你的 AI 代理里**把刚克隆好的这个仓库目录设为工作区根目录，新开一个会话**，这样代理才会自动加载根目录的 `AGENTS.md` / `CLAUDE.md` 和全部 9 个 skill；之后直接发“开始学 `<课程>`”或“今天学什么”就能进入正式学习。
+
+---
+
+## 六、日常会话速查（供代理执行）
 
 正式教学会话必须先完整读取 `system/PROTOCOL.md` 并按 §3 启动：
 
@@ -131,7 +162,7 @@ python3 scripts/learning_state.py course-add algorithms-princeton \
 
 ---
 
-## 六、可选能力与当前验证边界
+## 七、可选能力与当前验证边界
 
 - **本地资料与手填作业截止（已离线测试）**：
   - 本地 PDF/讲义归档：`python3 scripts/materials.py add <id> <file> --category 讲义 --title "..."`
