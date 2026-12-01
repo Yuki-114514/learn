@@ -133,7 +133,7 @@ flowchart LR
 | ByteStream behavior tests | `cs144/minnow/tests/byte_stream_*.cc` |
 | `webget` test | `cs144/minnow/tests/webget_t.sh` via test configuration |
 | no-skip test | `cs144/minnow/tests/no_skip.cc` |
-| aggregate target | `scripts/cs144-linux check0` |
+| aggregate target | `cmake --build <build-dir> --target check0` (GNU/Linux) |
 
 ## Current Teaching Sequence
 

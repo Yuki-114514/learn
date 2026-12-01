@@ -15,7 +15,6 @@
 - Local materials: `algorithms/`
 - Coverage audit: `curriculum/algorithms-princeton/COVERAGE.md`
 - Learning coverage index: `curriculum/algorithms-princeton/coverage/index.md`
-- Generated source inventory: `curriculum/algorithms-princeton/source-inventory/index.md`（来源刷新不覆盖学习进度）
 
 ## Official Sources
 
@@ -113,9 +112,8 @@ Coursera 模块顺序是本课程的教学顺序。Booksite 的教材章节和 2
 
 | Official unit | Suggested local path | Notes |
 |---|---|---|
-| 通用参考实现 | `algorithms/algs4/` | 独立 Git 仓库（`kevin-wayne/algs4`）；不在根仓库重复追踪 |
+| 通用参考实现 | `algorithms/algs4/` | 独立 Git 仓库（`kevin-wayne/algs4`）；若克隆到工作区内，请将其路径写入 `.git/info/exclude`，不在根仓库重复追踪 |
 | 作业资源 | `algorithms/resources/<assignment>/` | 各项目启动前下载对应的官方 specification 和测试数据 |
-| 来源清单 | `curriculum/algorithms-princeton/source-inventory/` | 按需运行 `scripts/refresh-algorithms-coverage.sh` 生成，不覆写 `coverage/` |
 
 ## Assessment and Completion Standard
 
@@ -136,11 +134,10 @@ Coursera 模块顺序是本课程的教学顺序。Booksite 的教材章节和 2
 - Coursera 视频正文、transcript 和部分作业材料可能需要免费登录课程页面；无法访问时必须阻塞相应条目；
 - Hello, World specification 的必修性在官方页面与模块列表之间存在冲突；
 - 当前课程网页可能继续更新，项目启动前需重新核对对应页面；
-- 全部 27 个模块、200 个 Coursera 官方条目和 1,421 个 Princeton 讲义页已建立可审计覆盖索引，来源变化可通过 `scripts/refresh-algorithms-coverage.sh` 生成到 `source-inventory/` 对账。
+- 全部 27 个模块、200 个 Coursera 官方条目和 1,421 个 Princeton 讲义页已建立可审计覆盖索引，来源变化以官方网页重新核对为准。
 
 ## Change Log
 
 | Date | Change | Evidence |
 |---|---|---|
 | 2026-07-31 | 按 Coursera Part I/II 与 Princeton booksite 官方网页固化 13+14 模块、项目节点及 27 模块覆盖索引 | Coursera Part I/II 与 Princeton 官方课程页 |
-| template | 将自动刷新产物分离至 `source-inventory/`，与学习覆盖 `coverage/` 解耦 | `scripts/build-algorithms-coverage.mjs` |

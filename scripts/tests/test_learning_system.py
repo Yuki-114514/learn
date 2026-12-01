@@ -1,11 +1,8 @@
 """Regression checks use isolated synthetic copies; no live learning state is mutated."""
 
 from copy import deepcopy
-import hashlib
 import importlib.util
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 import unittest
 
@@ -18,35 +15,6 @@ spec.loader.exec_module(state)
 
 ON = "2026-01-15"
 LATER = "2026-01-25"
-
-SLIDE_DECKS = (
-    ("00Intro", 4),
-    ("15UnionFind", 10),
-    ("14AnalysisOfAlgorithms", 4),
-    ("13StacksAndQueues", 4),
-    ("21ElementarySorts", 4),
-    ("22Mergesort", 4),
-    ("23Quicksort", 4),
-    ("24PriorityQueues", 4),
-    ("31ElementarySymbolTables", 4),
-    ("32BinarySearchTrees", 4),
-    ("33BalancedSearchTrees", 4),
-    ("99GeometricSearch", 4),
-    ("34HashTables", 4),
-    ("35SearchingApplications", 4),
-    ("41UndirectedGraphs", 4),
-    ("42DirectedGraphs", 4),
-    ("43MinimumSpanningTrees", 4),
-    ("44ShortestPaths", 4),
-    ("64MaxFlow", 4),
-    ("51StringSorts", 4),
-    ("52Tries", 4),
-    ("53SubstringSearch", 4),
-    ("54RegularExpressions", 4),
-    ("55DataCompression", 4),
-    ("65Reductions", 56),
-    ("99LinearProgramming", 4),
-)
 
 
 def load_fixture():
@@ -212,73 +180,6 @@ class ScheduleTests(unittest.TestCase):
             bad = deepcopy(self.reviews)
             bad["items"][0]["evidence_paths"] = ["learning-log/missing-evidence.md"]
             self.assertTrue(any("missing-evidence" in e for e in state.check(root, self.current, bad)))
-
-
-class SourceRefreshTests(unittest.TestCase):
-    def _write_synthetic_inputs(self, inputs):
-        for filename, count in (("part1.md", 13), ("part2.md", 14)):
-            lines = [f"## There are {count} modules"]
-            for idx in range(count):
-                lines.append(f"### Synthetic Module {idx}")
-                lines.append("##### Videos")
-                lines.append(f"*   Topic {idx} Overview • 10 minutes")
-                lines.append("##### Readings")
-                lines.append(f"*   Topic {idx} Slides • 5 minutes")
-            (inputs / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        for name, pages in SLIDE_DECKS:
-            (inputs / f"{name}.txt").write_text(
-                "\f".join(f"{name} page {i}" for i in range(1, pages + 1)) + "\f",
-                encoding="utf-8",
-            )
-
-    def test_offline_refresh_preserves_progress_and_reports_source_change(self):
-        with tempfile.TemporaryDirectory() as d:
-            base = Path(d)
-            root, inputs = base / "workspace", base / "inputs"
-            course = root / "curriculum/algorithms-princeton"
-            inputs.mkdir(parents=True)
-            shutil.copytree(ROOT / "curriculum/examples/algorithms-princeton/coverage", course / "coverage")
-            (course / "AUDIT.json").write_text('{"historical":true}\n', encoding="utf-8")
-            self._write_synthetic_inputs(inputs)
-            before = {str(p.relative_to(course)): hashlib.sha256(p.read_bytes()).hexdigest()
-                      for p in (course / "coverage").glob("*.md")}
-            command = ["node", str(ROOT / "scripts/build-algorithms-coverage.mjs"),
-                       "--source-dir", str(inputs), "--repo-root", str(root), "--captured-on", "2026-01-15"]
-            # First run establishes baseline source-inventory without touching coverage/.
-            result = subprocess.run(command, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            after = {str(p.relative_to(course)): hashlib.sha256(p.read_bytes()).hexdigest()
-                     for p in (course / "coverage").glob("*.md")}
-            self.assertEqual(before, after)
-            self.assertEqual((course / "AUDIT.json").read_text(encoding="utf-8"), '{"historical":true}\n')
-            generated = course / "source-inventory"
-            self.assertNotIn("Learning status", (generated / "index.md").read_text(encoding="utf-8"))
-            self.assertNotIn("not-started", (generated / "alg-p1.m01.md").read_text(encoding="utf-8"))
-            self.assertEqual(state.read_json(generated / "AUDIT.json")["source_captured_on"], "2026-01-15")
-            self.assertEqual(len(state.read_json(generated / "inventory.json")["input_sha256"]), 28)
-            # Repeating identical inputs does not manufacture a source change.
-            result = subprocess.run(command, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertFalse(state.read_json(generated / "CHANGES.json")["requires_reconciliation"])
-            # A content change with an unchanged page title is still caught by its input hash.
-            deck = inputs / "15UnionFind.txt"
-            deck.write_text(
-                deck.read_text(encoding="utf-8").replace("15UnionFind page 1", "15UnionFind page 1\nChanged body", 1),
-                encoding="utf-8",
-            )
-            result = subprocess.run(command, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            changes = state.read_json(generated / "CHANGES.json")
-            self.assertTrue(changes["requires_reconciliation"])
-            self.assertTrue(changes["input_hashes_changed"])
-            self.assertEqual(changes["identity_changes"], [])
-            self.assertTrue(list((generated / "history").glob("*.json")))
-            # Empty source pages fail without affecting learner progress.
-            deck.write_text("\f".join([" "] * 10) + "\f", encoding="utf-8")
-            result = subprocess.run(command, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(before, {str(p.relative_to(course)): hashlib.sha256(p.read_bytes()).hexdigest()
-                                      for p in (course / "coverage").glob("*.md")})
 
 
 if __name__ == "__main__":

@@ -92,7 +92,7 @@ Dependency boundary:
 
 ## Local Artifact Layout
 
-以下是克隆官方 `minnow` starter 到 `cs144/minnow/` 后的标准路径对照；实际可用状态登记在 `curriculum/stanford-cs144/sources.json`：
+以下是克隆官方 `minnow` starter 到 `cs144/minnow/` 后的标准路径对照（若克隆到工作区内，请将 `cs144/minnow/` 写入 `.git/info/exclude`，不在根仓库重复追踪）；实际可用状态登记在 `curriculum/stanford-cs144/sources.json`：
 
 | Official item | Local path | Notes |
 |---|---|---|
@@ -108,7 +108,7 @@ Dependency boundary:
 
 - CS 144 官方要求 GNU/Linux 构建与测试环境（含现代 CMake、GCC/Clang、Linux headers、clang-tidy/clang-format、iproute2）。
 - 原生 macOS 缺少 `linux/if_packet.h`、`nproc` 及部分 Linux 字节序/glibc 头文件，无法满足 `compile with bug-checkers` 门槛；不得为了原生 macOS 编译而改写 starter 的平台假设。
-- 在 macOS 上可使用 Linux 虚拟机（如 OrbStack Ubuntu VM）配合 `scripts/cs144-linux`，将 Linux 构建目录与宿主机分离（例如 `<Linux 构建目录>`，默认 `$HOME/cs144-build`），避免复用宿主机 CMake 缓存。
+- 在 macOS 上可使用 Linux 虚拟机或容器（如 OrbStack Ubuntu VM / Docker），将 Linux 构建目录与宿主机分离（例如在 Linux 侧单独建构建目录），避免复用宿主机 CMake 缓存。
 - 环境配置通过只证明构建/测试门槛已满足，不证明项目实现正确或学习者已掌握概念。
 
 ## Assessment and Completion Standard

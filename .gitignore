@@ -2,17 +2,6 @@
 .DS_Store
 **/.DS_Store
 
-# Course repositories keep their own Git history
-algorithms/algs4/
-cs144/minnow/
-
-# Common generated build state
-**/build/
-**/.gradle/
-
-# Compiled Java classes
-**/*.class
-
 # Obsidian local workspace state
 .obsidian/
 
@@ -26,7 +15,7 @@ __pycache__/
 # Course materials: originals, conversions and sync artifacts stay local
 materials/
 tmp/
-# Generated opening problems, prep packs, reports and review sheets stay local
+# Generated prereq briefings, prep packs, reports and review sheets stay local
 output/
 # Course documents anywhere in the tree (copyrighted; never tracked)
 *.pdf

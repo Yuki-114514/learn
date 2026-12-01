@@ -1,7 +1,6 @@
 # Algorithms Coverage Index
 
-> 学习覆盖入口。表中来源数量保留 2026-07-31 快照；当前学习状态读取相应模块与 state/current.json，不在总索引重复维护。
-> 自动生成的最新来源及差异报告位于 ../source-inventory/；刷新器不修改本目录。
+> 学习覆盖入口。表中来源数量保留 2026-07-31 快照；当前学习状态读取相应模块与 `state/current.json`、`state/progress/algorithms-princeton.json`，不在总索引重复维护。
 
 ## Audit Totals
 

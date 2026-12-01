@@ -42,12 +42,8 @@ Source-inventory audit: **PASS**
 
 ## Files
 
-- 学习覆盖入口：`coverage/index.md`、`coverage/<unit-id>.md`（人工维护学习证据，刷新器不写入）
-- 官方来源清单：`source-inventory/index.md`、`source-inventory/inventory.json`
-- 机器审计结果：`source-inventory/AUDIT.json`；变更对账：`source-inventory/CHANGES.json`
-- 历史来源快照与后续离线刷新分离：`source-inventory/` 由刷新脚本生成，不覆写 `coverage/` 下的学习覆盖定义
-- 可重复生成脚本：`scripts/refresh-algorithms-coverage.sh`
-- 解析和校验器：`scripts/build-algorithms-coverage.mjs`
+- 学习覆盖入口：`coverage/index.md`、`coverage/<unit-id>.md`（课程定义与原子概念表；个人学习进度仅存 `state/progress/`）
+- 如需核对官方页面变更，直接对照官方网页更新 `coverage/`，不覆盖个人进度
 
 跨会话只读取 `coverage/index.md` 和当前模块文件，避免因课程体量导致上下文膨胀。
 

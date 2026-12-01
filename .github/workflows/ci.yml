@@ -28,15 +28,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Set up Node.js LTS
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-
       - name: Print runtime versions
         run: |
           python3 --version
-          node --version
           if [ "${{ runner.os }}" = "macOS" ] && [ -x /usr/bin/python3 ]; then
             /usr/bin/python3 --version
           fi
@@ -98,6 +92,9 @@ jobs:
             python3 scripts/learning_state.py check
             python3 scripts/learning_state.py course-add linear-algebra \
               --role primary --status onboarding --title "Linear Algebra" --scaffold
+            python3 scripts/learning_state.py course-add notes-tool \
+              --role tooling --title "Notes Tool" --scaffold
+            python3 scripts/learning_state.py resume --mode tooling --course notes-tool >/dev/null
             python3 scripts/learning_state.py check
             python3 scripts/materials.py check
             python3 scripts/deadlines.py add linear-algebra --name "HW1" --due "2099-12-01T23:59:00+00:00"
@@ -110,6 +107,7 @@ jobs:
             cd "$TMP_BASE/demo"
             python3 scripts/learning_state.py init --demo
             python3 scripts/learning_state.py check
-            python3 scripts/learning_state.py resume --mode new >/dev/null
+            python3 scripts/learning_state.py resume >/dev/null
+            python3 scripts/learning_state.py plan >/dev/null
             python3 scripts/learning_state.py metrics >/dev/null
           )

@@ -23,8 +23,6 @@ active 课程按契约维护 `course → module → lesson/reading → atomic co
 - required 必须全部教学并验收，模块才能完成。模块结束审计一次，课程结束从官方导航反向核对；页面变化保留旧版、先 diff 再决定补学。
 - 报告实际已审计层级及未展开/不可访问项；未完成来源对账不声称“覆盖全部知识点”。
 
-刷新 Algorithms 来源时，另读 [source-refresh](references/source-refresh.md)；其他课程无需加载。
-
 ## 完成判定
 
 课程完成须同时满足：官方必修覆盖；核心单元达到契约等级；必做练习/项目验收；能解释关键取舍或推理链；综合迁移通过；延迟复测仍能独立完成。使用 [project-gate](../project-gate/SKILL.md) 验收，材料覆盖不能替代掌握。不承诺永不遗忘，报告已满足的可验证标准。
