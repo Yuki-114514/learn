@@ -33,6 +33,12 @@ FORBIDDEN_PREFIXES = (
     "notes/",
     "output/",
     "tmp/",
+    "plans/",
+    "inspiration/",
+    ".kilo/",
+    ".obsidian/",
+    ".tmp.drivedownload/",
+    ".tmp.driveupload/",
 )
 
 FORBIDDEN_EXTENSIONS = {".pdf", ".ppt", ".pptx", ".doc", ".docx"}
