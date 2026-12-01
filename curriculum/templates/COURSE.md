@@ -8,10 +8,13 @@
 - Instructor / authors:
 - Version / term:
 - Scheduling role: `<role>`
+- Outline origin: official
 - Contract state: <status>
 - Local materials: `materials/<course-id>/`
 
 ## Official Sources
+
+无官方课程采用 AI 生成大纲时，将 `Outline origin` 改为 `ai-generated`（附确认日期），并在下表列出实际打开核验过的官方文档、规范、教材/论文或目标仓库链接。
 
 | Source | URL or local path | What it proves | Verified on |
 |---|---|---|---|
@@ -29,7 +32,7 @@
 
 ## Ordered Official Outline
 
-不得根据代码文件名自行补全这一部分。每一项应能追溯到官方来源。
+不得根据代码文件名自行补全这一部分。官方课程每项应能追溯到官方来源；AI 生成大纲每项写明可验收产出并追溯到已核验来源，找不到来源的标为 `gap/unverified`。
 
 | Unit ID | Official unit | Type | Prerequisites | Required mastery | Source |
 |---|---|---|---|---|---|
