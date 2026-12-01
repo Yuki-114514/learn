@@ -47,7 +47,7 @@
 // Rules live in system/PROTOCOL.md §5.3 and the session-close skill (备课包); change them together.
 const DATA = /*DATA*/null;
 const MAX = 3;
-const KINDS = {lecture: "讲新内容", homework: "作业", review: "复习", mock: "考前模拟"};
+const KINDS = {lecture: "讲新内容", homework: "作业", review: "做题/复习", mock: "考前模拟"};
 const root = document.getElementById("close-panel");
 
 function el(tag, style, text) {
@@ -90,10 +90,10 @@ function build() {
     const head = el("div", "display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 0 4px");
     head.appendChild(el("span", "font-weight:500", course));
     const ready = prepared[groups[course][0].course_id] || {};
-    if (ready.opening) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "开场题 " + stamp(ready.opening)));
+    if (ready.prereq) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "前置串讲 " + stamp(ready.prereq)));
     if (ready.pack) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "已有备课包 " + stamp(ready.pack)));
     const owed = (DATA.due_by_course || {})[groups[course][0].course_id];
-    if (owed) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "到期复习 " + owed + " 项"));
+    if (owed) head.appendChild(el("span", "font-size:12px;color:var(--lp-text-secondary)", "待做题 " + owed + " 项"));
     card.appendChild(head);
     groups[course].forEach(function (c) {
       const row = el("label", "display:flex;align-items:center;gap:8px;padding:2px 0");

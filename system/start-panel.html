@@ -53,9 +53,9 @@ const DATA = /*DATA*/null;
 const TIERS = {
   light: {name: "轻", cost: "低注意力", does: "回放已学动画、事实类快问、预览下一段地图、杂事",
           yields: "答对照常记录，答错不记失败", skips: "推导类新内容、计分作业的作答"},
-  standard: {name: "常", cost: "中等注意力", does: "开场做上一场留下的综合题；首讲加讲后应用；作业你自己做，我只说有几处错",
-             yields: "已教记录与开场题结果", skips: "限时模拟、长推导链"},
-  deep: {name: "深", cost: "高注意力", does: "冷测、自己推导、限时模拟、迁移题",
+  standard: {name: "常", cost: "中等注意力", does: "首讲加讲后应用；作业你自己做，我只说有几处错",
+             yields: "已教记录与作业核对结果", skips: "限时模拟、长推导链"},
+  deep: {name: "深", cost: "高注意力", does: "做题会话（默认档）：冷测、自己推导、限时模拟、迁移题",
          yields: "唯一能验证掌握、关闭复习项的档", skips: "赶进度式首讲"},
   delegate: {name: "托管", cost: "不占注意力", does: "我独自准备：出卷、整理资料、排版、记账",
              yields: "一张需要你看的清单", skips: "任何学习记录"}
@@ -119,7 +119,7 @@ function ready(p) {
   if (!ids.length) return;
   const parts = ids.map(function (id) {
     const bits = [];
-    if (p[id].opening) bits.push("开场题 " + stamp(p[id].opening));
+    if (p[id].prereq) bits.push("前置串讲 " + stamp(p[id].prereq));
     if (p[id].pack) bits.push("备课包 " + stamp(p[id].pack));
     return id + "：" + bits.join("，");
   });
@@ -130,7 +130,7 @@ function due(d) {
   const ids = Object.keys(d || {});
   if (!ids.length) return;
   const parts = ids.map(function (id) { return id + " " + d[id]; });
-  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 1.25rem", "到期复习（各在本课场次里做）· " + parts.join("；")));
+  root.appendChild(el("div", "font-size:13px;color:var(--lp-text-secondary);margin:0 0 1.25rem", "各课待做题（单开做题会话清）· " + parts.join("；")));
 }
 
 function tierCard(card, key) {

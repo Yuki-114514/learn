@@ -697,6 +697,22 @@ class WriterTests(WorkspaceCase):
         self.assertEqual(self.saved()[0]["last_learning_update"], "2026-01-18")
         self.assert_checks()
 
+    def test_review_add_merge_escalates_priority_and_kind(self):
+        self.ok("review-add", "rv.demo.alg.low", "--course", "algorithms-princeton", "--target", "t", "--kind", "retention",
+                "--priority", "normal", "--due", "2026-01-16", "--criterion", "x=甲", "--evidence", self.log,
+                "--context", "初始", "--on", ON)
+        self.ok("review-add", "rv.demo.alg.low", "--merge", "--course", "algorithms-princeton", "--kind", "repair",
+                "--priority", "high", "--criterion", "y=乙", "--evidence", self.log, "--context", "升级",
+                "--on", ON)
+        escalated = self.review("rv.demo.alg.low")
+        self.assertEqual((escalated["kind"], escalated["priority"]), ("repair", "high"))
+        self.ok("review-add", "rv.demo.alg.low", "--merge", "--course", "algorithms-princeton", "--kind", "retention",
+                "--priority", "low", "--criterion", "z=丙", "--evidence", self.log, "--context", "不降级",
+                "--on", ON)
+        kept = self.review("rv.demo.alg.low")
+        self.assertEqual((kept["kind"], kept["priority"]), ("repair", "high"))
+        self.assert_checks()
+
     def test_review_add_caps_open_reviews_per_course(self):
         count = sum(r["course"] == "algorithms-princeton" and r["lifecycle"] == "open" for r in self.saved()[1]["items"])
         for i in range(count, state.REVIEW_CAP):
@@ -761,15 +777,28 @@ class WriterTests(WorkspaceCase):
         self.assertEqual(second, f"{ON}-2")
         self.rejected("earlier than", "session", "end", second, "--log", self.log, "--at", f"{ON}T15:59+00:00")
         self.assertEqual(self.ok("metrics")["journal"]["sessions"]["open"], [second])
+        # A deep practice session records kind and does not override lecture/homework last_tier on the panel.
+        lecture = self.ok("session", "start", "--course", "stanford-cs144", "--tier", "standard", "--kind", "lecture",
+                          "--at", f"{ON}T17:00+00:00")["session_id"]
+        self.ok("session", "end", lecture, "--log", self.log, "--at", f"{ON}T17:30+00:00")
+        practice = self.ok("session", "start", "--course", "stanford-cs144", "--tier", "deep", "--kind", "practice",
+                           "--at", f"{ON}T18:00+00:00")["session_id"]
+        self.ok("session", "end", practice, "--log", self.log, "--at", f"{ON}T18:30+00:00")
+        self.assertEqual(self.ok("panel", "--at", f"{ON}T19:00+00:00")["last_tier"]["stanford-cs144"], "standard")
         self.assert_checks()
         self.pause("stanford-cs144")
         self.rejected("is paused", "session", "start", "--course", "stanford-cs144", "--tier", "standard")
 
     def test_check_reports_broken_journal_lines(self):
         (self.root / state.ATTEMPTS).write_text('{"on": "bad"}\nnot json\n[]\n', encoding="utf-8")
+        (self.root / state.SESSIONS).write_text(
+            f'{{"event":"start","session_id":"{ON}-1","course":"algorithms-princeton","tier":"standard","kind":"bogus","at":"{ON}T10:00+00:00"}}\n',
+            encoding="utf-8",
+        )
         result = self.cli("check")
         self.assertEqual(result.returncode, 1, result.stdout)
-        for expected in ("state/attempts.jsonl:1.on", "state/attempts.jsonl:2:", "state/attempts.jsonl:3: expected object"):
+        for expected in ("state/attempts.jsonl:1.on", "state/attempts.jsonl:2:", "state/attempts.jsonl:3: expected object",
+                         "state/sessions.jsonl:1.kind"):
             self.assertIn(expected, result.stdout)
 
     def test_plan_course_option_reads_that_course_without_writing(self):
@@ -791,11 +820,12 @@ class WriterTests(WorkspaceCase):
         self.assertEqual(facts["prepared"], {})
         prep = self.root / state.PREP_DIR / course
         prep.mkdir(parents=True)
-        (prep / "opening.html").write_text("<p>开场题</p>", encoding="utf-8")
+        (prep / "opening.html").write_text("<p>旧开场题</p>", encoding="utf-8")
+        (prep / "prereq.html").write_text("<!-- 主题：测试 -->\n<p>前置串讲</p>", encoding="utf-8")
         (prep / "pack.md").write_text("基于：learning-log/demo/x.md，k03\n讲解要点\n", encoding="utf-8")
         prepared = self.ok("panel", "--at", f"{ON}T12:00:00Z")["prepared"]
         self.assertEqual(set(prepared), {course})
-        self.assertEqual(set(prepared[course]), {"opening", "pack", "pack_basis"})
+        self.assertEqual(set(prepared[course]), {"prereq", "pack", "pack_basis"})
         self.assertEqual(prepared[course]["pack_basis"], "基于：learning-log/demo/x.md，k03")
         # Broken materials/deadlines.json sets configured=True, available=False.
         snapshot_file = self.root / state.DEADLINE_SNAPSHOT
@@ -830,8 +860,16 @@ class WriterTests(WorkspaceCase):
         self.assertIn("1. 轻（低注意力）", res.stdout)
         self.assertIn("2. 常（中等注意力） [默认]", res.stdout)
         self.assertIn("algorithms-princeton", res.stdout)
+        self.assertIn("待做题", res.stdout)
+        self.assertNotIn("开场题", res.stdout)
         self.assertNotIn("【近期截止】", res.stdout)
         self.assertEqual(snapshot(self.root), before)
+        prep = self.root / state.PREP_DIR / "algorithms-princeton"
+        prep.mkdir(parents=True)
+        (prep / "prereq.html").write_text("<p>前置串讲</p>", encoding="utf-8")
+        res_prep = self.cli("panel", "--at", f"{ON}T12:00:00Z", "--format", "text")
+        self.assertEqual(res_prep.returncode, 0, res_prep.stdout + res_prep.stderr)
+        self.assertIn("有前置串讲", res_prep.stdout)
         # Once materials/deadlines.json exists, text mode renders the deadlines block.
         snap = self.root / state.DEADLINE_SNAPSHOT
         snap.parent.mkdir(parents=True, exist_ok=True)

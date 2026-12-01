@@ -771,6 +771,7 @@ SUPPORT = ("none", "light", "heavy", "given")
 # slip: the method holds but arithmetic or copying went wrong.
 RESULTS = ("correct", "slip", "wrong")
 TIERS = ("light", "standard", "deep", "delegate")
+SESSION_KINDS = ("lecture", "practice", "homework")
 COURSE_CELLS = {"unit": "current_unit", "summary": "mastery_summary", "next": "next_action"}
 COURSE_ROLES = ("primary", "secondary", "semester", "independent", "tooling")
 COURSE_STATUSES = ("onboarding", "planned", "ready", "active", "paused", "maintenance", "completed", "archived")
@@ -788,14 +789,14 @@ def render(current, reviews):
     review_next = " → ".join(f"`{r['review_id']}`" for r in selection["selected_questions"]) or "无"
     lines = ["# Learning State", "",
              "> 生成视图，请勿手改。事实来源：`state/current.json`、`state/reviews.json`；详细证据在 learning-log。",
-             "> 恢复时运行 `python3 scripts/learning_state.py resume`（新课程会话加 `--mode new`，按当天日期分配复习）；本页日期只是生成快照。", "",
+             "> 恢复时运行 `python3 scripts/learning_state.py resume`（讲课不排复习；做题会话另跑 `plan --course <课程>` 取本课到期复习）；本页日期只是生成快照。", "",
              "## Global State", "",
              f"- View date: {on}；最后学习证据更新：{current['last_learning_update']}",
              f"- Session focus: {focus_display}",
              f"- Current objective: {current['objective']}",
              f"- Cadence: {cadence_display}",
-             f"- 复习 next action（生成日）：{review_next}",
-             "- 真实代码观察项随载体执行，不占开场问答名额；主线开始前不要泄露待观察动作。", "",
+             f"- 做题会话先做（生成日，焦点课）：{review_next}",
+             "- 真实代码观察项随载体执行，不占问答名额；主线开始前不要泄露待观察动作。", "",
              "## Course Dashboard", "",
              "| Course | Role / state | Current unit | Verified summary | Next action |",
              "|---|---|---|---|---|"]
@@ -826,7 +827,7 @@ def render(current, reviews):
     lines += [f"- 误区检索：`{current['misconceptions_detail']}`；按当前概念与最近证据日期定位，历史已解除项不重教。", "",
               "## Review Queue", "",
               f"开放 {counts['open']} 项；逾期 {counts['overdue']}，当日到期 {counts['due']}，未来 {counts['scheduled']}；{frozen}已完成 {counts['completed']} 项保留在 state，不默认加载。",
-              *([f"到期问答按课：{by_course}；每场只出本课的。"] if by_course else []),
+              *([f"到期问答按课：{by_course}；各在本课做题会话里做。"] if by_course else []),
               "", "| Review ID | Course | Kind | Priority | Due | Urgency | Mode / carrier |",
               "|---|---|---|---|---|---|---|"]
     opened = sorted((r for r in reviews["items"] if r["lifecycle"] == "open" and r["course"] not in paused),
@@ -1224,9 +1225,9 @@ def resume(current, reviews, course=None, mode="continuing", on=None, carriers=(
         result["review_plan"] = plan(current | {"focus_course": selected}, reviews, on, carriers)
         result["review_policy"] = "显式新会话：只从所选课程的到期项选题，别课的留给该课下一场；同一会话不重复分配。"
     elif mode == "continuing":
-        result["review_policy"] = "沿用原会话已有额度与日志；剩余额度缺测时不猜 0，跨日或重复恢复不重开预算。"
+        result["review_policy"] = "只读导航，不排复习；续场沿用原会话日志。"
     else:
-        result["review_policy"] = "系统维护会话：不选择复习、不分配开场预算、不增加学习计数。"
+        result["review_policy"] = "系统维护会话：不选复习、不增加学习计数。"
     return result
 
 
@@ -1381,6 +1382,8 @@ def session_errors(root, current, records):
                 errors.append(f"{where}.course: unknown course")
             if event.get("tier") not in TIERS:
                 errors.append(f"{where}.tier: expected one of " + ", ".join(TIERS))
+            if "kind" in event and event.get("kind") not in SESSION_KINDS:
+                errors.append(f"{where}.kind: expected one of " + ", ".join(SESSION_KINDS))
             last[sid] = moment
             continue
         if kind not in ("tier", "end"):
@@ -1510,11 +1513,11 @@ def deadline_summary(root, now):
 
 
 def prepared_summary(root, current, course_ids):
-    """Opening problems and prep packs left under output/prep/<course>/ (generated, untracked); unreadable ones are skipped."""
+    """Prereq briefings and prep packs left under output/prep/<course>/ (generated, untracked); unreadable ones are skipped."""
     zone, found = ZoneInfo(current["timezone"]), {}
     for course_id in course_ids:
         entry = {}
-        for key, name in (("opening", "opening.html"), ("pack", "pack.md")):
+        for key, name in (("prereq", "prereq.html"), ("pack", "pack.md")):
             try:
                 path = workspace_file(root, f"{PREP_DIR}/{course_id}/{name}")
                 entry[key] = datetime.fromtimestamp(path.stat().st_mtime, zone).isoformat(timespec="minutes")
@@ -1540,7 +1543,7 @@ def panel(root, current, reviews, now):
     week_start = (now.date() - timedelta(days=6)).isoformat()
     owner, last_tier = {}, {}
     for _, event in sessions:
-        if event.get("event") == "start":
+        if event.get("event") == "start" and event.get("kind") != "practice":
             owner[event.get("session_id")] = event.get("course")
         if event.get("event") in ("start", "tier") and event.get("session_id") in owner:
             last_tier[owner[event["session_id"]]] = event.get("tier")
@@ -1560,8 +1563,8 @@ def panel(root, current, reviews, now):
 
 PANEL_TIERS_TEXT = (
     ("light", "轻", "低注意力", "回放已学动画、事实类快问、预览地图；答错不记失败"),
-    ("standard", "常", "中等注意力", "开场题、首讲加讲后应用；作业自做、先报错误处数"),
-    ("deep", "深", "高注意力", "冷测、自己推导、限时模拟、迁移题；唯一可验证掌握与关闭复习项"),
+    ("standard", "常", "中等注意力", "首讲加讲后应用；作业自做、先报错误处数"),
+    ("deep", "深", "高注意力", "做题会话（默认档）：冷测、自己推导、限时模拟、迁移题；唯一可验证掌握与关闭复习项"),
     ("delegate", "托管", "不占注意力", "教师独自备课、整理资料、排版；不产生学习记录"),
 )
 
@@ -1610,10 +1613,10 @@ def format_panel_text(facts):
             if cid == focus:
                 tags.append("焦点")
             if due_by_course.get(cid):
-                tags.append(f"到期复习 {due_by_course[cid]} 项")
+                tags.append(f"待做题 {due_by_course[cid]} 项")
             prep = prepared.get(cid) or {}
-            if prep.get("opening"):
-                tags.append("有开场题")
+            if prep.get("prereq"):
+                tags.append("有前置串讲")
             if prep.get("pack"):
                 tags.append("有备课包")
             suffix = f" [{' / '.join(tags)}]" if tags else ""
@@ -1919,6 +1922,10 @@ def write_review_add(current, reviews, args, on):
         if clash := [c["criterion_id"] for c in criteria if c["criterion_id"] in taken]:
             raise ValueError(f"review-add --merge: criteria already open: {', '.join(clash)}")
         review["remaining_criteria"] += criteria
+        if args.priority is not None and PRIORITY[args.priority] < PRIORITY[review["priority"]]:
+            review["priority"] = args.priority
+        if args.kind is not None and KIND[args.kind] < KIND[review["kind"]]:
+            review["kind"] = args.kind
         due = iso(args.due)
         if due is not None and due < review["due_on"]:
             review["due_on"] = due
@@ -2032,8 +2039,11 @@ def write_session(root, current, args, now):
         day = at.date().isoformat()
         number = 1 + sum(1 for _, e in records
                          if e.get("event") == "start" and str(e.get("session_id", "")).startswith(day + "-"))
-        return {"event": "start", "session_id": f"{day}-{number}", "course": args.course, "tier": args.tier,
-                "at": stamp}, False
+        record = {"event": "start", "session_id": f"{day}-{number}", "course": args.course, "tier": args.tier,
+                  "at": stamp}
+        if args.kind:
+            record["kind"] = args.kind
+        return record, False
     if args.action == "tier":
         return {"event": "tier", "session_id": args.session_id, "tier": args.tier, "at": stamp}, False
     current["recent_logs"] = ([args.log] + [p for p in current["recent_logs"] if p != args.log])[:15]
@@ -2218,6 +2228,7 @@ def main(argv=None):
     starting = actions.add_parser("start")
     starting.add_argument("--course", required=True)
     starting.add_argument("--tier", required=True, choices=TIERS)
+    starting.add_argument("--kind", choices=SESSION_KINDS)
     starting.add_argument("--at", type=parse_iso_datetime)
     tiering = actions.add_parser("tier")
     tiering.add_argument("session_id")
