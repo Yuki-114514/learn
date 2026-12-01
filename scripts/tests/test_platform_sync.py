@@ -280,6 +280,82 @@ class PlatformSyncTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
         self.assertIn("another sync is running", payload["error"])
 
+    def test_partial_file_channel_errors_prevent_false_missing_remote(self):
+        course = {
+            "remote_id": "C101",
+            "name": "Course A",
+            "term": {"id": "T1", "name": "Fall", "start_at": "2026-09-01T00:00:00Z", "end_at": "2027-01-15T23:59:59Z"},
+        }
+        for failing_channels in (
+            {"files": {"status": "ok", "count": 0}, "folders": {"status": "error", "error": "timeout"}},
+            {"files": {"status": "ok", "count": 0}, "discussion_topics": {"status": "error", "error": "502"}},
+            {"files": {"status": "ok", "count": 0}, "folders": {"status": "ok", "count": 1},
+             "folder:42": {"status": "error", "error": "500"}},
+        ):
+            with self.subTest(channels=list(failing_channels)):
+                manifest = M.new_manifest("course-a", self.root)
+                manifest["items"].append({
+                    "id": "mock-lms:100", "title": "HW1.pdf", "category": "作业", "status": "active",
+                    "origin": {"kind": "platform_file", "adapter": "mock-lms", "remote_id": "100"},
+                })
+                rep = PS.merge(
+                    manifest, "mock-lms", course,
+                    {"channels": failing_channels, "files": [], "links": [], "referenced_file_ids": []},
+                    on="2026-09-16", root=self.root,
+                )
+                self.assertEqual(rep["missing_remote"], [])
+                self.assertEqual(manifest["items"][0]["status"], "active")
+        # A restricted folder (401/403 hidden by instructor) is steady state and still allows missing_remote.
+        manifest = M.new_manifest("course-a", self.root)
+        manifest["items"].append({
+            "id": "mock-lms:100", "title": "HW1.pdf", "category": "作业", "status": "active",
+            "origin": {"kind": "platform_file", "adapter": "mock-lms", "remote_id": "100"},
+        })
+        rep = PS.merge(
+            manifest, "mock-lms", course,
+            {"channels": {"files": {"status": "ok", "count": 0}, "folders": {"status": "ok", "count": 1},
+                          "folder:42": {"status": "restricted", "error": "HTTP 403"}},
+             "files": [], "links": [], "referenced_file_ids": []},
+            on="2026-09-16", root=self.root,
+        )
+        self.assertEqual(rep["missing_remote"], ["mock-lms:100"])
+        self.assertEqual(manifest["items"][0]["status"], "missing_remote")
+
+    def test_fetch_pending_preserves_typed_download_error_and_redacts_unexpected_errors(self):
+        class StubOpener:
+            def open(self, url, timeout=45):
+                raise RuntimeError(f"connection reset on {url}")
+
+        manifest = M.new_manifest("course-a", self.root)
+        manifest["platform"] = {
+            "adapter": "mock-lms", "course_id": "C101", "term_id": "T1",
+            "term_start": "2026-09-01T00:00:00Z", "term_end": "2027-01-15T23:59:59Z",
+        }
+        secret_token = "ver" + "ifier=supersecret987654321"
+        manifest["items"] = [
+            {
+                "id": "mock-lms:bad-host", "title": "slides.pdf", "category": "讲义", "status": "active",
+                "origin": {"kind": "platform_file", "adapter": "mock-lms", "remote_id": "bad-host"},
+                "remote": {"size": 100},
+                "_download_url": f"https://evil.example.net/file?{secret_token}",
+            },
+            {
+                "id": "mock-lms:net-err", "title": "hw.pdf", "category": "作业", "status": "active",
+                "origin": {"kind": "platform_file", "adapter": "mock-lms", "remote_id": "net-err"},
+                "remote": {"size": 100},
+                "_download_url": f"https://lms.example.com/file?{secret_token}",
+            },
+        ]
+        results = PS.fetch_pending(
+            self.root, "course-a", manifest, client=None,
+            allowed_hosts=["lms.example.com"], supports_download_cmd=False, opener=StubOpener(),
+        )
+        self.assertEqual(results, [
+            ("mock-lms:bad-host", "failed:download-host-not-allowed"),
+            ("mock-lms:net-err", "failed:RuntimeError"),
+        ])
+        self.assertNotIn(secret_token, json.dumps(results))
+
 
 if __name__ == "__main__":
     unittest.main()

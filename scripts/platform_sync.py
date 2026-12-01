@@ -317,8 +317,17 @@ def merge(manifest, adapter_name, course, payload, on, root=ROOT, declared_chann
             items[key] = item
             report["new"].append(key)
 
-    # Channel failure isolation: only mark active items missing_remote when the files channel succeeded.
-    if channels.get("files", {}).get("status") == "ok":
+    # Channel failure isolation: only mark active items missing_remote when all file-contributing channels succeeded.
+    file_channels_complete = (
+        channels.get("files", {}).get("status") == "ok"
+        and channels.get("folders", {}).get("status") != "error"
+        and channels.get("discussion_topics", {}).get("status") != "error"
+        and not any(
+            name.startswith("folder:") and isinstance(ch, dict) and ch.get("status") == "error"
+            for name, ch in channels.items()
+        )
+    )
+    if file_channels_complete:
         for item in manifest["items"]:
             origin = item.get("origin") or {}
             if (
@@ -418,6 +427,9 @@ def fetch_pending(root, course_id, manifest, client, allowed_hosts, supports_dow
             else:
                 results.append((item["id"], "no-fresh-url"))
                 continue
+        except DG.DownloadError as exc:
+            results.append((item["id"], f"failed:{exc}"))
+            continue
         except Exception as exc:
             # Never persist raw exception text that could echo a signed URL.
             results.append((item["id"], f"failed:{type(exc).__name__}"))

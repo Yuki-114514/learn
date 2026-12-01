@@ -24,6 +24,10 @@ EXTENSIONS = {
 HTML_SNIFF = re.compile(rb"^\s*(?:<!doctype\s+html|<html[\s>])", re.I)
 
 
+class DownloadError(ValueError):
+    """Fixed, URL-free diagnostic code safe to persist in sync logs."""
+
+
 def safe_name(value):
     cleaned = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]', "_", str(value)).strip(" .")
     return cleaned[:90] or "unnamed"
@@ -46,7 +50,7 @@ def check_url(url, allowed_hosts):
     """Allow only HTTPS URLs on port 443 whose host is in allowed_hosts, with no credentials."""
     hosts = normalize_hosts(allowed_hosts)
     if not isinstance(url, str) or not url or not hosts:
-        raise ValueError("download-host-not-allowed")
+        raise DownloadError("download-host-not-allowed")
     parsed = urlsplit(url)
     host = (parsed.hostname or "").lower()
     if (
@@ -56,7 +60,7 @@ def check_url(url, allowed_hosts):
         or parsed.username
         or parsed.password
     ):
-        raise ValueError("download-host-not-allowed")
+        raise DownloadError("download-host-not-allowed")
 
 
 class AllowedHostRedirect(HTTPRedirectHandler):
@@ -103,22 +107,22 @@ def finalize_temp_file(temp_path, remote_id, display_name, directory, expected_s
     if suffix not in EXTENSIONS:
         return {"status": "unsupported-format"}
     if temp.is_symlink() or not temp.is_file():
-        raise ValueError("missing-temp-file")
+        raise DownloadError("missing-temp-file")
     actual_size = temp.stat().st_size
     if actual_size <= 0 or actual_size > max_bytes:
-        raise ValueError("invalid-or-too-large-size")
+        raise DownloadError("invalid-or-too-large-size")
     if expected_size is not None:
         if type(expected_size) is not int or expected_size <= 0 or expected_size > max_bytes:
-            raise ValueError("invalid-or-too-large-size")
+            raise DownloadError("invalid-or-too-large-size")
         if actual_size != expected_size:
-            raise ValueError("size-mismatch")
+            raise DownloadError("size-mismatch")
     digest = hashlib.sha256()
     with temp.open("rb") as stream:
         head = stream.read(65536)
         if HTML_SNIFF.match(head[:512]):
-            raise ValueError("unexpected-html-content")
+            raise DownloadError("unexpected-html-content")
         if suffix == ".pdf" and not head.startswith(b"%PDF-"):
-            raise ValueError("not-a-pdf")
+            raise DownloadError("not-a-pdf")
         digest.update(head)
         for chunk in iter(lambda: stream.read(65536), b""):
             digest.update(chunk)
@@ -129,7 +133,7 @@ def finalize_temp_file(temp_path, remote_id, display_name, directory, expected_s
     target = directory / f"{prefix}-{sha[:12]}-{stem}{suffix}"
     if target.exists() or target.is_symlink():
         if target.is_symlink() or _sha256_file(target) != sha:
-            raise ValueError("local-file-changed-preserved")
+            raise DownloadError("local-file-changed-preserved")
         status = "unchanged"
     else:
         try:
@@ -138,7 +142,7 @@ def finalize_temp_file(temp_path, remote_id, display_name, directory, expected_s
             status = "downloaded"
         except FileExistsError:
             if target.is_symlink() or _sha256_file(target) != sha:
-                raise ValueError("local-file-changed-preserved")
+                raise DownloadError("local-file-changed-preserved")
             status = "unchanged"
     return {"status": status, "path": str(target), "sha256": sha, "size": actual_size}
 
@@ -155,7 +159,7 @@ def download_file(file_info, directory, allowed_hosts, opener=None, max_bytes=MA
         return {"status": "unsupported-format"}
     if expected_size is not None:
         if type(expected_size) is not int or not 0 < expected_size <= max_bytes:
-            raise ValueError("invalid-or-too-large-size")
+            raise DownloadError("invalid-or-too-large-size")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     opener = opener or build_safe_opener(allowed_hosts)
@@ -165,7 +169,7 @@ def download_file(file_info, directory, allowed_hosts, opener=None, max_bytes=MA
             status_code = getattr(response, "status", 200)
             content_type = response.headers.get_content_type() if getattr(response, "headers", None) else ""
             if status_code != 200 or content_type == "text/html":
-                raise ValueError("unexpected-download-response")
+                raise DownloadError("unexpected-download-response")
             with tempfile.NamedTemporaryFile(dir=directory, prefix=".dl-", delete=False) as output:
                 temp = Path(output.name)
                 count = 0
@@ -176,7 +180,7 @@ def download_file(file_info, directory, allowed_hosts, opener=None, max_bytes=MA
                         break
                     count += len(chunk)
                     if count > limit:
-                        raise ValueError("size-exceeded")
+                        raise DownloadError("size-exceeded")
                     output.write(chunk)
         return finalize_temp_file(
             temp,

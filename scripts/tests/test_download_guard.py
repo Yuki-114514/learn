@@ -62,7 +62,7 @@ class DownloadGuardTests(unittest.TestCase):
             "",
         ):
             with self.subTest(url=bad):
-                with self.assertRaisesRegex(ValueError, "download-host-not-allowed"):
+                with self.assertRaisesRegex(DG.DownloadError, "download-host-not-allowed"):
                     DG.check_url(bad, self.hosts)
 
     def test_redirect_handler_blocks_unknown_host_and_strips_auth_cross_host(self):
