@@ -46,14 +46,16 @@ python3 scripts/learning_state.py resume --course <course-id>
 
 | 模式 | 行为 |
 |---|---|
-| `continuing`（默认） | 不调用 plan、不分配新题或新预算；沿用原会话额度与日志，剩余额度未知时不猜 0；跨日/重复调用不重开预算。 |
-| `new` | 仅用于新的课程会话，嵌入所选课程的 plan：问答复习只从该课到期项里选，别课的只计入 `due_by_course`。 |
-| `maintenance` | 系统维护导航，不选复习、不分配预算、不增加学习计数；与课程 status=maintenance 区分。 |
+| `continuing`（默认） | 只读导航，不调用 plan、不排复习；讲课、作业与续场均用此模式，续场沿用原会话日志。 |
+| `new` | 保留兼容，嵌入所选课程的 plan；现在讲课开场不排复习，做题会话直接用 `plan --course <课程>` 取全部到期项。 |
+| `maintenance` | 系统维护导航，不选复习、不增加学习计数；与课程 status=maintenance 区分。 |
 | `tooling` | 必须显式指定 `--course`；只读工作区内 `curriculum/<safe-id>/COURSE.md` 并核对明确的 tooling 角色，不加载 current/reviews/MEMORY，不选复习。 |
 
 ```bash
-# 新课程会话：只在开场分配一次
-python3 scripts/learning_state.py resume --mode new --course <course-id>
+# 讲课/作业会话（不排复习）：只读导航
+python3 scripts/learning_state.py resume --course <course-id>
+# 做题会话：导航后另跑 plan 取该课全部排序到期项
+python3 scripts/learning_state.py plan --course <course-id>
 # 系统维护：不启动课程复习
 python3 scripts/learning_state.py resume --mode maintenance
 # tooling 专门短会话：直接走简化例外，不先运行 check 或常规恢复
@@ -62,13 +64,13 @@ python3 scripts/learning_state.py resume --mode tooling --course obsidian
 
 tooling 即使全局 JSON 缺失/损坏仍可使用；课程 ID 禁止路径穿越，契约不能是外部符号链接，非 tooling 契约拒绝此入口。正常模式选到 tooling 时返回简化路由提示，不排复习。返回路径后完整读取该契约。
 
-`plan` 是只读调度工具，默认按 state 的 focus 课选题，`--course` 查看别的课；`resume --mode new` 用同一算法，按所选课程。`counts` 仍是全局计数，`due_by_course` 是各课到期问答数；观察项随真实载体走，不分课。默认使用 `state/current.json` 中声明的 IANA `timezone` 当天日期；复盘可以显式传 `--on YYYY-MM-DD`，不要把历史日期写进日常启动命令。重新 plan 不代表获得额外会话预算。
+`plan` 是只读调度工具，默认按 state 的 focus 课选题，`--course` 查看别的课；做题会话用它取本课全部排序到期项（`selected_questions` 加 `remaining_due_questions`）。`counts` 仍是全局计数，`due_by_course` 是各课到期问答数；观察项随真实载体走，不分课。默认使用 `state/current.json` 中声明的 IANA `timezone` 当天日期；复盘可以显式传 `--on YYYY-MM-DD`，不要把历史日期写进日常启动命令。
 
 课程 `status` 为 `paused` 时，它的开放复习项计入 plan 的 `counts.frozen` 和 `frozen_by_course`，不进入选题、逾期计数和 MEMORY 的队列表，日期和内容都不改。`resume --course <暂停的课>` 额外返回 `paused.frozen_review_ids`，供复课时的重入诊断取范围；制度见 `system/PROTOCOL.md` §9。
 
 只在需要选中项的教师材料时运行 `python3 scripts/learning_state.py review <review-id>`。review 只加载一个目标及证据指针，可能含旧答案；若材料向学习者暴露了被测规则，应如实记录提示程度，不能将紧接的回答算作冷启动独立证据。
 
-真实任务具备对应载体时，再增加可重复的 `--carrier <载体标签>`。载体标签说明实际将发生的任务，不是为了清队列而宣称具备的条件。观察目标不能在学习者行动前作为提醒展示。
+真实任务具备对应载体时，再在 `plan`（或兼容模式 `resume --mode new`）中增加可重复的 `--carrier <载体标签>`。载体标签说明实际将发生的任务，不是为了清队列而宣称具备的条件。观察目标不能在学习者行动前作为提醒展示。
 
 ## 作业截止数据（来源无关）
 
@@ -126,15 +128,15 @@ render 只改变视图日期和生成的 MEMORY，不改变学习等级。`rende
 | `objective <文字>` | 改全局旁注 |
 | `item <课> <知识点> --state S --note N [--level L] [--evidence 日志]` | 改一条 progress；不给 `--level` 时保留原等级，`--level none` 清空 |
 | `progress-sync <课>` | 扫描 `curriculum/<课>/coverage/*.md` 新增的非 context 条目并自动补齐为 `untaught`，刷新状态页与 `MEMORY.md`；孤立条目只报告不静默删除证据 |
-| `review-add <id> --course C --target T --kind K --priority P --due D --criterion ID=目标 --evidence 日志 --context 摘要` | 开一个复习项；该课开放项到上限（8）时拒绝，改用 `--merge` 把 criterion 并入已有项 |
+| `review-add <id> --course C --target T --kind K --priority P --due D --criterion ID=目标 --evidence 日志 --context 摘要` | 开一个复习项；该课开放项到上限（8）时拒绝，改用 `--merge` 把 criterion 并入已有项（传入更严格的 `--priority`/`--kind` 会自动抬升原项） |
 | `review-settle <id> <criterion> --condition C --support S --result R --evidence 日志 [--close] [--next-due D]` | 结算一次作答并开始新周期；关掉最后一条即完成；同时记一条作答 |
 | `review-defer <id> --to D --reason R --evidence 日志` | 延期；暂停课程的项拒绝 |
 | `attempt <课> <知识点或 review_id/criterion_id> --condition C --support S --result R --evidence 日志 [--flagged N --self-found M]` | 记一次作答 |
-| `session start --course C --tier T`；`session tier <id> <T>`；`session end <id> --log 日志` | 记会话开始、换档、结束；结束时把日志放到 `recent_logs` 最前 |
+| `session start --course C --tier T [--kind lecture\|practice\|homework]`；`session tier <id> <T>`；`session end <id> --log 日志` | 记会话开始、换档、结束；结束时把日志放到 `recent_logs` 最前；`panel` 的 `last_tier` 跳过 `practice` 场 |
 
 作答三字段：条件 `after-teaching`（刚讲完或刚给过提示）、`exit-test`（同场换情境、不看材料）、`cold`（隔场、未先重讲）；提示 `none`、`light`、`heavy`、`given`；结果 `correct`、`slip`（方法对，算错或抄错）、`wrong`。档位 `light`、`standard`、`deep`、`delegate` 对应 `system/PROTOCOL.md` §5.3 的轻、常、深、托管。
 
-`metrics [--since D] [--course C]` 汇总两份日志：冷测无提示通过率、笔误占比、自查发现率、同一目标冷测失败两次以上的清单、各档和各课用时；每个比例都附样本数，小样本不要当结论。`panel [--at 时间] [--format json|text] [--render-html start|close --out 路径 --extra-json JSON]` 给开场面板和收尾面板的事实（截止、队列与各课到期复习数、知识点计数、本周各档用时、各课上一场的档、`output/prep/` 里已备好的开场题和备课包）；在纯文本或终端代理环境里可用 `--format text` 输出编号文字选项，支持 HTML 预览或独立浏览器时可用 `--render-html start|close --out output/start-panel.html` 直接生成安全转义后的 HTML 文件。
+`metrics [--since D] [--course C]` 汇总两份日志：冷测无提示通过率、笔误占比、自查发现率、同一目标冷测失败两次以上的清单、各档和各课用时；每个比例都附样本数，小样本不要当结论。`panel [--at 时间] [--format json|text] [--render-html start|close --out 路径 --extra-json JSON]` 给开场面板和收尾面板的事实（截止、队列与各课到期复习数、知识点计数、本周各档用时、各课上一场非做题的档、`output/prep/` 里已备好的前置串讲页和备课包）；在纯文本或终端代理环境里可用 `--format text` 输出编号文字选项，支持 HTML 预览或独立浏览器时可用 `--render-html start|close --out output/start-panel.html` 直接生成安全转义后的 HTML 文件。
 
 ## Review 字段
 
