@@ -1123,6 +1123,12 @@ def advisories(root, current, on):
                          f"({c['course_id']}); refresh the next step")
         if "progress" in c:
             items = load_progress(root, c)["items"]
+            cov_ref = c.get("coverage_index") or c.get("coverage_current")
+            if cov_ref and not items:
+                notes.append(
+                    f"{c['progress']}: 0 tracked items despite {cov_ref}; "
+                    f"ensure coverage table column 1 uses dotted IDs like `{c['course_id']}.m01.k01`"
+                )
             named = [item_id for item_id, item in items.items()
                      if item["state"] != "verified" and LEVEL_IN_NOTE.search(item["note"])]
             if named:

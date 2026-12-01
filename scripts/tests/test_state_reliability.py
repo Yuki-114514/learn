@@ -536,6 +536,14 @@ class ProgressTests(WorkspaceCase):
         self.assertIsNone(json.loads((self.root / self.course["progress"]).read_text(encoding="utf-8"))["items"][k01]["level"])
 
     def test_advisories_report_drift_without_failing_check(self):
+        for other in self.current["courses"]:
+            if other is not self.course and "progress" in other:
+                mod = Path(other["coverage_current"]).stem
+                (self.root / other["coverage_current"]).write_text(f"| {mod}.k01 | x | required |\n", encoding="utf-8")
+                state.write_json(self.root / other["progress"], {
+                    "schema_version": 1, "course": other["course_id"],
+                    "items": {f"{mod}.k01": {"state": "untaught", "level": None, "updated_on": None, "note": "未教", "evidence": []}},
+                })
         on, item = "2026-11-17", f"{self.module}.k01"
         self.course["next_action"] = "fixture next action"
         self.assertEqual(state.advisories(self.root, self.current, on), [])
@@ -1450,6 +1458,34 @@ class InitTests(WorkspaceCase):
         self.assertNotEqual(budget_res.returncode, 0)
         self.assertIn("15 KB", budget_res.stdout)
         self.assertEqual(snapshot(self.root), before_budget)
+
+    def test_check_warns_when_coverage_course_parses_zero_progress_items(self):
+        self.copy_template()
+        self.assertEqual(self.cli("init", "--timezone", "UTC", "--on", ON).returncode, 0)
+        cov_dir = self.root / "curriculum/rust-async/coverage"
+        cov_dir.mkdir(parents=True, exist_ok=True)
+        (self.root / "curriculum/rust-async/COURSE.md").write_text(
+            "# Rust Async\n\n- Course ID: `rust-async`\n- Scheduling role: `primary`\n", encoding="utf-8"
+        )
+        (cov_dir / "index.md").write_text("# Index\n", encoding="utf-8")
+        # Malformed IDs without dotted segments produce 0 parsed progress items.
+        (cov_dir / "m01.md").write_text("| `m01-k1` | Future trait | required |\n", encoding="utf-8")
+        added = self.cli("course-add", "rust-async", "--role", "primary", "--scaffold", "--on", ON)
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        prog = json.loads((self.root / "state/progress/rust-async.json").read_text(encoding="utf-8"))
+        self.assertEqual(prog["items"], {})
+        checked = self.cli("check")
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        report = json.loads(checked.stdout)
+        self.assertTrue(report["ok"])
+        self.assertTrue(any("0 tracked items" in w and "rust-async.m01.k01" in w for w in report["warnings"]), report)
+        # Fixing column 1 to dotted IDs and running progress-sync clears the warning.
+        (cov_dir / "m01.md").write_text("| `rust-async.m01.k01` | Future trait | required |\n", encoding="utf-8")
+        synced = self.cli("progress-sync", "rust-async")
+        self.assertEqual(synced.returncode, 0, synced.stdout + synced.stderr)
+        report2 = json.loads(self.cli("check").stdout)
+        self.assertTrue(report2["ok"])
+        self.assertEqual(report2["warnings"], [])
 
 
 if __name__ == "__main__":
