@@ -1478,9 +1478,13 @@ class InitTests(WorkspaceCase):
         self.assertEqual(checked.returncode, 0, checked.stdout)
         report = json.loads(checked.stdout)
         self.assertTrue(report["ok"])
-        self.assertTrue(any("0 tracked items" in w and "rust-async.m01.k01" in w for w in report["warnings"]), report)
-        # Fixing column 1 to dotted IDs and running progress-sync clears the warning.
-        (cov_dir / "m01.md").write_text("| `rust-async.m01.k01` | Future trait | required |\n", encoding="utf-8")
+        self.assertTrue(
+            any("0 tracked items" in w and "<prefix>.<module>.<item>" in w and "cs144.c0.s00" in w
+                for w in report["warnings"]),
+            report,
+        )
+        # Fixing column 1 to a dotted short-prefix ID and running progress-sync clears the warning.
+        (cov_dir / "m01.md").write_text("| `ra.m01.k01` | Future trait | required |\n", encoding="utf-8")
         synced = self.cli("progress-sync", "rust-async")
         self.assertEqual(synced.returncode, 0, synced.stdout + synced.stderr)
         report2 = json.loads(self.cli("check").stdout)

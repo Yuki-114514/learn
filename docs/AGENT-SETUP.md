@@ -111,7 +111,7 @@ python3 scripts/learning_state.py check
    - 运行 `python3 scripts/learning_state.py course-add <id> --role primary --status onboarding --scaffold`（会保留已有 `COURSE.md`、补齐 `sources.json` 并自动初始化 `state/progress/<id>.json`）；后续展开新模块时运行 `python3 scripts/learning_state.py progress-sync <id>`；
    - 运行 `check` 与 `materials.py check`，再执行起点诊断。
 
-> **覆盖表 ID 格式要求（情况 A 与情况 B 通用）**：覆盖表第一列条目 ID 必须使用带点三段格式 `<course-id>.<module>.<item>`（例如 `rust-async.m01.k01`），完整格式参照 [stanford-cs144.check0.md](../curriculum/examples/stanford-cs144/coverage/stanford-cs144.check0.md)。使用非带点格式（如 `m01-k1`）会导致 `progress` 解析为 0 条；运行 `learning_state.py check` 时若看到 0 条目告警，先修正覆盖表 ID 再重跑 `progress-sync <id>`。
+> **覆盖表 ID 格式要求（情况 A 与情况 B 通用）**：覆盖表第一列条目 ID 须使用带点的至少三段编号 `<课程前缀>.<模块>.<条目>`（前缀可以是课程 ID 或固定短名，如 `rust-async.m01.k01`、`cs144.c0.s00`），完整格式参照 [stanford-cs144.check0.md](../curriculum/examples/stanford-cs144/coverage/stanford-cs144.check0.md)。使用非带点或不足三段的格式（如 `m01-k1`）会导致 `progress` 解析为 0 条；运行 `learning_state.py check` 时若看到 0 条目告警，先修正覆盖表 ID 再重跑 `progress-sync <id>`。
 
 ### 情况 C：参照随仓只读示例课程
 
