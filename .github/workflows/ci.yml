@@ -59,14 +59,14 @@ jobs:
       - name: Run unit test suite
         run: |
           python3 -B -m unittest discover -s scripts/tests -v
-          python3 -B -m unittest tools/ipad-handwriting/test_read_current.py -v
+          python3 -B -m unittest tools/ipad-handwriting/test_read_current.py tools/ipad-handwriting/test_restart_script.py -v
 
       - name: Verify macOS system Python 3.9 compatibility
         if: runner.os == 'macOS' && matrix.python-version == '3.9'
         run: |
           if [ -x /usr/bin/python3 ]; then
             /usr/bin/python3 -B -m unittest discover -s scripts/tests -q
-            /usr/bin/python3 -B -m unittest tools/ipad-handwriting/test_read_current.py -q
+            /usr/bin/python3 -B -m unittest tools/ipad-handwriting/test_read_current.py tools/ipad-handwriting/test_restart_script.py -q
           fi
 
       - name: Check course materials manifests

@@ -22,9 +22,12 @@ devices="$(uvx --from pymobiledevice3 pymobiledevice3 usbmux list --usb --simple
 
 # 兼容 macOS 自带 Bash 3.2（不使用 mapfile）
 udids=()
-while IFS= read -r line; do
-    [ -n "$line" ] && udids+=("$line")
-done < <(/usr/bin/python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))' <<<"$devices")
+while IFS= read -r udid; do
+    [ -n "$udid" ] && udids+=("$udid")
+done < <(python3 -c 'import json, sys
+for u in json.load(sys.stdin):
+    if u:
+        print(u)' <<<"$devices")
 
 count="${udids[@]+${#udids[@]}}"
 count="${count:-0}"
@@ -49,7 +52,12 @@ case "$answer" in
 esac
 
 echo "正在重启…"
-uvx --from pymobiledevice3 pymobiledevice3 diagnostics restart --reconnect || true
+if ! uvx --from pymobiledevice3 pymobiledevice3 diagnostics restart --udid "${udids[0]}" --reconnect; then
+    echo
+    echo "重启命令执行失败，请检查 iPad 是否已解锁并信任此电脑。"
+    read -r -p "按回车退出…" _
+    exit 1
+fi
 echo
 echo "iPad 已重启。等它回到锁屏后解锁，再打开“手写共享”。"
 read -r -p "按回车退出…" _

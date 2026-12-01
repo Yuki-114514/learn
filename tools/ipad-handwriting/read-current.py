@@ -15,10 +15,16 @@ def read_current(directory=DIRECTORY, max_age=5):
     for _ in range(3):
         before = (directory / 'status.json').read_bytes()
         status = json.loads(before)
-        age = time.time() - status.get('frame_at', 0)
+        frame_at = status.get('frame_at')
+        if not isinstance(frame_at, (int, float)) or isinstance(frame_at, bool):
+            raise ValueError('当前没有新鲜的共享画面；请开始共享并确认 iPad 已解锁。')
+        age = time.time() - frame_at
         if status.get('mode') != 'sharing' or not 0 <= age <= max_age:
             raise ValueError('当前没有新鲜的共享画面；请开始共享并确认 iPad 已解锁。')
-        frame = (directory / 'latest.png').read_bytes()
+        try:
+            frame = (directory / 'latest.png').read_bytes()
+        except FileNotFoundError:
+            continue
         after = (directory / 'status.json').read_bytes()
         if before != after or hashlib.sha256(frame).hexdigest() != status.get('frame_sha256'):
             continue

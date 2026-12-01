@@ -54,6 +54,17 @@ class FrameFreshnessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reader.read_current(self.directory)
 
+    def test_null_frame_at_raises_value_error_not_type_error(self):
+        self.write('sharing', None)
+        with self.assertRaises(ValueError):
+            reader.read_current(self.directory)
+
+    def test_missing_latest_png_retries_and_raises_value_error(self):
+        self.write('sharing', time.time())
+        (self.directory / 'latest.png').unlink()
+        with self.assertRaises(ValueError):
+            reader.read_current(self.directory)
+
 
 if __name__ == '__main__':
     unittest.main()
