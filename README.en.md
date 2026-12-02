@@ -1,16 +1,24 @@
 # learn
 
-A local learning workspace that puts guardrails on AI agents: explain courses in plain language first, then judge mastery only from unassisted, verifiable work.
+A local AI-assisted learning workspace that explains courses in plain language, tracks your weak spots, and keeps your progress across sessions.
 
 [![CI](https://github.com/Yuki-114514/learn/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuki-114514/learn/actions/workflows/ci.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20%7C%20zero%20deps-3776AB)](./docs/AGENT-SETUP.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](./LICENSE)
 
-[中文](./README.md) | **English** · [How It Works](#how-it-works-day-to-day) · [Getting Started](#getting-started) · [Agents](#which-agent-to-use) · [Layout](#repository-layout) · [Make It Your Own](#make-it-your-own) · [Docs](#documentation)
+[中文](./README.md) | **English** · [What It Does](#what-it-does) · [How It Works](#how-it-works-day-to-day) · [Getting Started](#getting-started) · [Agents](#which-agent-to-use) · [Layout](#repository-layout) · [Make It Your Own](#make-it-your-own) · [Docs](#documentation)
 
 > Detailed protocols and guides in this repository are currently maintained in Chinese.
 
 ---
+
+## What It Does
+
+- **Plain-language & visual explanations**: Explains how an idea works in everyday language before introducing formulas, and generates interactive step-by-step animations for abstract structures and processes.
+- **Mistake & weak-spot tracking**: Records where you got stuck, how many times you missed a step, and whether you needed hints, making it easy to review weak areas later or generate targeted mock exams before tests.
+- **Persistent progress & flexible pacing**: Saves each course's progress in local files so you can pick up across new chat windows or different agents; adjust intensity to match your energy that day, and pause anytime.
+- **Source search & custom study outlines**: When there is no existing course for what you want to learn, the agent can check official docs, textbooks, or source code and put together a study outline first.
+- **University course & deadline sync (optional)**: If you are in college, connect your school LMS to import current-term course files, convert slides to PDF, and list upcoming assignment deadlines in your panel (includes a Canvas adapter tested on my own university's Canvas; other platforms can be added via custom adapters or managed manually). macOS also supports live [USB iPad handwriting snapshots](./tools/ipad-handwriting/README.md).
 
 ## Why I Built This
 
@@ -18,41 +26,36 @@ I have always been a fairly lazy person who hates formalism. To me, you should s
 
 For me, whether I have truly learned something is decided by something inside. Once it crosses the threshold, you can feel with real confidence that you have got it.
 
-Learning directly in a raw chat window usually falls into two traps: the AI nods along so smoothly that following an explanation feels like mastery, and as soon as a thread grows long or you open a new window, all context about where you stand or where you got stuck disappears. This repository turns both halves of the problem—explaining dense material in plain human language, and proving you actually crossed that threshold—into a local state engine and teaching protocol that AI agents follow.
+When studying in a regular chat window, it is easy to feel like you understand everything during the conversation and still draw a blank when doing problems on your own—and once you open a new window, your progress and past questions are gone. So I wrote down how I want an AI to explain material, track progress, and organize reviews as a set of local scripts and rules for agents to run.
 
 ## How It Works Day to Day
 
 ```text
-Lock in a syllabus (official course order, or an AI-drafted outline you approve from real sources)
+Set an outline (follow an existing syllabus, or confirm an outline drafted from real sources)
    │
-   ├─► Lecture session (Standard): plain-language prereqs → intuitive breakdown + step animations → marked `taught`
+   ├─► Lecture session (Standard): recap prerequisites → explanation & step animations → marked `taught`
    │
-   └─► Practice session (Deep):    later · fresh scenario · no notes or hints
-                                      ├─► Solved on your own: marked `verified`
-                                      └─► Stuck or wrong:     patch only the missing step, queue for re-check
+   └─► Practice session (Deep):    later · new problem · solve without notes or hints
+                                      ├─► Solved independently: marked `verified`
+                                      └─► Stuck or wrong:       fill in the missing step, queue for later review
 ```
 
-- **Plain language before jargon and symbols**: Before starting a new topic, the agent recaps the 3–5 prerequisite ideas you will need in one plain sentence each and fills in only what feels rusty. New concepts start from concrete intuition, examples, or contrasts with what you just learned before introducing formal names and equations; processes that are hard to picture are shown with step-by-step interactive animations; and "why" questions are traced all the way down from tools you already know instead of being brushed off as "not on the exam."
-- **Lectures and practice stay separate—"following along" does not count**: Finishing a lesson or solving a problem with hints only marks an item as **`taught`**; if the agent accidentally gives away an answer while correcting you, that attempt no longer counts as independent proof. An item only becomes **`verified`** when you solve a fresh, non-isomorphic problem on your own in a later **practice session** without notes or hints. By default, homework and calculation checks tell you *how many* point-losing mistakes exist first so you can spot them yourself.
-- **Pick an attention tier for the day, and stop anytime**: Energy fluctuates, and forcing yourself through heavy derivations on a tired brain only creates busywork. Every session runs at one of four tiers—say *"drop a tier"* mid-session to downshift, or say *"stop for now"* (`先停`) to save your exact stopping point immediately. During exam weeks or busy stretches, pausing a course freezes its review queue so overdue items never pile up into guilt debt.
+- **Separate lecture and practice sessions**: Lecture sessions focus on explaining new material clearly. Topics you just heard—or problems solved with hints or leaked answers—are only marked **`taught`**. They are marked **`verified`** once you solve a new problem on your own without notes in a later practice session.
+- **Prerequisite recap & room to spot your own mistakes**: Before starting a new topic, the agent briefly reviews the prerequisites needed in plain language and fills in anything you forgot; "why" questions are explained thoroughly from concepts you already know. For calculations and homework, the agent tells you how many point-losing mistakes exist first so you can check your own work.
+- **Adjust to your daily energy, and pause when busy**: Say *"drop a tier"* mid-session to slow down, or *"stop for now"* (`先停`) to save where you are. During exam weeks or busy periods, pausing a course freezes its review queue so overdue items do not pile up:
 
-  | Tier | Best for | What happens in the session | How progress is recorded |
+  | Tier | When to use | What happens in the session | How it is recorded |
   |---|---|---|---|
-  | **Light (`轻`)** | Low energy, short breaks | Replay past animations, quick factual recall, preview the next map | Right answers count; **wrong answers are not logged as failures** |
-  | **Standard (`常`)** | Normal lessons or homework | First-pass explanations + post-lesson application; error count feedback | Logged as `taught` plus homework check results |
-  | **Deep (`深`)** | Sharp focus, practice sessions | Cold recall, unassisted derivations, transfer problems, timed mocks | **The only tier that can mark mastery `verified`** and clear review items |
-  | **Delegated (`托管`)** | Zero mental load, admin tasks | Agent prepares study packs, mock exams, PDF conversions, file tidy-up | Produces a review checklist for you; never counts as learning evidence |
-
-- **State lives in local files, not chat memory**: Every course contract, per-concept status, error log, and review queue item is validated and written to disk by a zero-dependency Python engine (`scripts/learning_state.py`), which renders `MEMORY.md` as a compact recovery view. Close the window, start a fresh thread, or switch to another agent and pick up right where you left off.
-- **Any subject, plus optional university & handwriting tools**: Official courses lock in their syllabus so the agent cannot silently skip topics; for self-directed topics, papers, or codebases without a course, the agent verifies real sources and drafts an outline for your sign-off first. Students can optionally connect their university LMS to sync slides to PDF and surface assignment deadlines in the session panel (the bundled Canvas reference adapter has been tested read-only on my own university's Canvas instance; other schools are untested and require a smoke test first—manual local file and deadline tracking works offline with zero API setup). macOS 14+ users can also use the optional [USB iPad handwriting bridge](./tools/ipad-handwriting/README.md) so the agent can read live scratchpad derivations on request.
+  | **Light (`轻`)** | Low energy, short breaks | Replay past animations, quick recall questions, preview the next section | Correct answers count; wrong answers are not logged as failures |
+  | **Standard (`常`)** | Regular lessons or homework | New material + practice problems; error-count feedback on homework | Logs `taught` items and homework check results |
+  | **Deep (`深`)** | Focused practice sessions | Unassisted problem solving, derivations, transfer problems, timed mocks | Confirms `verified` mastery and clears review items |
+  | **Delegated (`托管`)** | Offloading prep & admin work | Agent prepares study materials, mock questions, PDF conversions, file organization | Not counted as study progress; outputs a checklist for you to review |
 
 ## Getting Started
 
-This is a public template repository containing zero personal data. Your own state, logs, and configuration are generated locally and stay isolated from template-owned paths in your local folder or private repository, so `git merge upstream/main` upgrades stay conflict-free. All you need is **Python 3.9+** (standard library only, zero third-party dependencies) on macOS or Linux (use WSL on Windows).
+This is a public template repository with no personal data. Your progress, logs, and settings are generated locally and kept separate from template files, so `git merge upstream/main` updates stay conflict-free. Requires **Python 3.9+** (standard library only, no third-party dependencies) on macOS or Linux (use WSL on Windows).
 
-**1. Let your AI agent set up the workspace**
-
-No need to memorize CLI commands or clone manually. Open your AI coding agent, click the copy button on the block below, and send it:
+**1. Send this prompt to your AI agent**
 
 ```text
 I want to set up my own learning workspace from https://github.com/Yuki-114514/learn. First ask me which local directory to put it in, whether I have my own private repo, and what I want to learn first; then clone the repo and follow docs/AGENT-SETUP.md inside it to initialize the workspace and onboard my first course. Never ask for or store any of my platform passwords or tokens, and never push personal records to the public repository.
@@ -60,15 +63,15 @@ I want to set up my own learning workspace from https://github.com/Yuki-114514/l
 
 **2. Open the new directory and start a fresh session**
 
-Once the agent finishes cloning, locking the template push remote, and onboarding your first course, **open the newly cloned directory as your workspace root and start a new chat session** (so the agent automatically loads `AGENTS.md` / `CLAUDE.md` and all 9 teaching skills). Then simply send *"What should I study today?"* (`今天学什么`) or *"Start learning \<course\>"* to begin.
+Once initialization finishes, **open the newly cloned directory as your workspace root and start a new chat session** (loading `AGENTS.md` / `CLAUDE.md` and all 9 teaching modules), then send *"What should I study today?"* (`今天学什么`) or *"Start learning \<course\>"*.
 
-> Want to look around before setting up? Browse the [4 bundled example courses](#repository-layout), or run `init --demo` in a temporary directory (see Section 7 of [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md)) to explore sample state and panels. Exact setup commands, push-safety steps, and guardrails are documented in [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md).
+> Preview first: browse the [4 example courses](#repository-layout) or run `init --demo` in a temp directory (detailed commands and remote setup notes are in [docs/AGENT-SETUP.md](./docs/AGENT-SETUP.md)).
 
 ## Which Agent to Use
 
-If you are new to this setup, start with **Antigravity**: it is strong at generating step-by-step interactive animations, has a lower entry barrier than Claude Code, and explains ideas in natural, plain language. Its weakness is being too eager to agree with the user—which is why this system logs conditions, hint levels, and outcomes as hard evidence before granting mastery. In my own daily workflow, pairing **Antigravity + Claude Code** works best.
+If you are new to this setup, start with **Antigravity**: it is good at generating step-by-step interactive animations, easier to pick up than Claude Code, and speaks naturally. Its downside is tending to agree with the user too easily, which is why this workspace records whether hints were used and whether answers actually worked, avoiding the illusion of understanding from a smooth chat. Day to day, I use **Antigravity + Claude Code** together.
 
-**Verified agent support**: The repository ships `AGENTS.md`, `CLAUDE.md` (symlinked), and shared `.claude/skills/` + `.agents/skills/` side by side. The full newcomer flow above (one-prompt setup → clone, initialize, and build a first course → start a lesson in a new session) has been verified end to end with **Antigravity**. **Claude Code**, which I use alongside it every day, reads the same `CLAUDE.md` and `.claude/skills/`, though I have not re-run it separately through the newcomer prompt. Codex and other agents that read `AGENTS.md` should work in principle, but have not been tested one by one.
+**Tested agents**: The repository includes `AGENTS.md`, `CLAUDE.md` (symlinked), and shared `.claude/skills/` + `.agents/skills/`. The newcomer flow above (send prompt → clone, initialize, build a first course → start a lesson in a new session) has been run end to end with **Antigravity**. **Claude Code**, which I use alongside it daily, reads the same `CLAUDE.md` and `.claude/skills/`, though I did not re-run the newcomer setup flow with it separately. Codex and other agents that read `AGENTS.md` should work in principle, but have not been tested individually.
 
 ## Repository Layout
 
@@ -76,30 +79,30 @@ If you are new to this setup, start with **Antigravity**: it is strong at genera
 learn/
 ├── AGENTS.md / CLAUDE.md       # Agent routing entry point (symlinked to a single source)
 ├── system/                     # Core PROTOCOL.md, HTML start/close panel & config templates
-├── .claude/skills/             # 9 trigger-loaded teaching skills (mirrored via .agents/skills/)
+├── .claude/skills/             # 9 trigger-loaded teaching modules (mirrored via .agents/skills/)
 ├── curriculum/
 │   ├── templates/              # Starter templates for COURSE.md and course registry
 │   └── examples/               # 4 sanitized read-only example contracts (copied on enable)
-├── scripts/                    # Zero-dep state engine, materials/deadlines, gate checks, Canvas adapter
+├── scripts/                    # Zero-dep state scripts, materials/deadlines, stage checks, Canvas adapter
 ├── tools/ipad-handwriting/     # Optional (macOS 14+): live USB iPad handwriting snapshot reader
 └── docs/                       # Agent setup, LMS adapter guide, template upgrades & FAQ
 ```
 
-Bundled read-only course contracts and coverage examples ([`curriculum/examples/`](./curriculum/examples/)):
+Example courses ([`curriculum/examples/`](./curriculum/examples/)):
 
-- [`stanford-cs144`](./curriculum/examples/stanford-cs144/COURSE.md) — Stanford CS144 Computer Networking (lab hard gates and module coverage tables)
-- [`algorithms-princeton`](./curriculum/examples/algorithms-princeton/COURSE.md) — Princeton Algorithms, Part I & II (lectures, textbook readings, and programming assignments)
-- [`engineering-workflow`](./curriculum/examples/engineering-workflow/COURSE.md) — Independent engineering capability track (practicing code navigation, testing, and diff inspection in real repos)
-- [`obsidian`](./curriculum/examples/obsidian/COURSE.md) — Lightweight tooling track example (simplified startup, excluded from review queues)
+- [`stanford-cs144`](./curriculum/examples/stanford-cs144/COURSE.md) — Stanford CS144 Computer Networking (lab stage checks and module coverage tables)
+- [`algorithms-princeton`](./curriculum/examples/algorithms-princeton/COURSE.md) — Princeton Algorithms, Part I & II (lectures, readings, and programming assignments)
+- [`engineering-workflow`](./curriculum/examples/engineering-workflow/COURSE.md) — Engineering capability track (practicing code navigation, testing, and diff review)
+- [`obsidian`](./curriculum/examples/obsidian/COURSE.md) — Lightweight tooling track (simplified startup, no review queue)
 
 ## Make It Your Own
 
-The default rules in this repo were shaped around my own habits and rough edges—they are a starting point, not gospel. Everything here, from the protocol and 9 teaching skills to the state engine, is plain Markdown and zero-dependency Python with no black boxes:
+The default rules in this repo were set up around my own study habits, and they will not fit everyone the same way. Since the protocol, teaching modules, and scripts are all plain Markdown and standard-library Python, changing them is straightforward:
 
-- If a default teaching habit gets in your way (say, writing a quick plan before problems, or only getting an error count first), turn it off or rewrite it in your local `config/preferences.md` (see Section 4 of [docs/UPGRADE.md](./docs/UPGRADE.md)) without causing merge conflicts on future template updates.
-- Want to wire up your own school's platform, tweak the HTML panels, or tear up part of the protocol and try a different workflow? Just ask your AI agent to edit it—**feel free to DIY and bend the whole setup to how you work**.
+- If a default habit does not work for you, turn it off or change it in your local `config/preferences.md` (see [docs/UPGRADE.md](./docs/UPGRADE.md) Section 4) without causing merge conflicts on future updates.
+- If you want to connect your own school's platform, adjust the panels, or change the study workflow, just ask your AI agent to modify it—feel free to DIY.
 
-If you hit a bug, find a rule that feels clunky in practice, or come up with a better workflow, feel free to open an [Issue](https://github.com/Yuki-114514/learn/issues) or PR (see [CONTRIBUTING.md](./CONTRIBUTING.md)). Hopefully this gives you a solid base to build the learning system that fits *you* best.
+If you run into issues or have ideas to improve it, feel free to open an [Issue](https://github.com/Yuki-114514/learn/issues) or PR (see [CONTRIBUTING.md](./CONTRIBUTING.md)). Hope this helps you put together a learning system that genuinely fits you.
 
 ## Documentation
 
