@@ -16,8 +16,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python-version: ["3.9", "3.x"]
+        # The newest Ubuntu image has no Python 3.9 build, so the oldest
+        # supported version runs on a pinned image instead.
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.9"
+          - os: ubuntu-latest
+            python-version: "3.x"
+          - os: macos-latest
+            python-version: "3.9"
+          - os: macos-latest
+            python-version: "3.x"
 
     steps:
       - name: Checkout repository
