@@ -26,7 +26,7 @@ Exact setup commands, push-safety steps, and guardrails are in [docs/AGENT-SETUP
 
 If you are new to this setup, start with **Antigravity**: it is strong at generating step-by-step animations, has a lower entry barrier than Claude Code, and explains things in plain language. Its weakness is being too eager to agree with the user, which is exactly why this repo logs every attempt and hint level as evidence. In my own workflow, pairing Antigravity with Claude Code works best.
 
-Agent support: [Pending end-to-end verification]
+Agent support: the whole flow above (one-line prompt → clone, initialize and build your first course → start a lesson in a new session) has been run end to end with Antigravity. Claude Code, which the author uses alongside it every day, reads the same `CLAUDE.md` and `.claude/skills/`, but was not re-run through this newcomer flow. Other agents that read `AGENTS.md` should work in principle but have not been tested one by one.
 
 ## Documentation
 
