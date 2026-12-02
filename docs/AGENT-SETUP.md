@@ -169,7 +169,7 @@ python3 scripts/learning_state.py course-add algorithms-princeton \
   - 缺书/缺资料登记：`python3 scripts/materials.py want <id> --category 教材 --title "..." --note "..."`
   - 零 API 手填截止：`python3 scripts/deadlines.py add <id> --name "HW1" --due "<ISO-8601>"` 后运行 `python3 scripts/deadlines.py render --write`
 - **高校学习平台同步与参考适配器（见 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)）**：
-  - 随仓附带 `scripts/adapters/canvas_rest.py` 与 Adapter Protocol v1 流水线。**需如实告知学习者**：`canvas_rest.py` 目前仅通过合成离线夹具与单元测试验证，**尚未在真实 Canvas 平台上实测**；接入真实平台前须由学习者本人在终端按 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md) 第六节跑冒烟测试。
+  - 随仓附带 `scripts/adapters/canvas_rest.py` 与 Adapter Protocol v1 流水线。**需如实告知学习者**：`canvas_rest.py` 只在作者所在学校的一个 Canvas 实例上实测过（只读同步、单课下载、截止拉取），**其他学校未验证**；接入前须由学习者本人在终端按 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md) 第六节跑冒烟测试，代理不得索要或代填令牌。
 - **Office 转 PDF（`scripts/convert_materials.py`）**：
   - `macos-office` 依赖本机 Microsoft PowerPoint / Word；`libreoffice` 后端**目前仅通过模拟单测验证，未经跨平台实机批量验证**，且导出含 SmartArt 的 PPTX 可能错位，使用后建议抽查关键页。
 - **USB iPad 手写共享（可选，仅 macOS 14+）**：详见 [tools/ipad-handwriting/README.md](../tools/ipad-handwriting/README.md)；无 iPad 或非 macOS 直接发截图/照片即可。

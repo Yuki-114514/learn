@@ -52,14 +52,14 @@ python3 scripts/materials.py status --write
   - `scripts/convert_materials.py`：可插拔 Office 转 PDF（`macos-office` / `libreoffice` / `none`）、staging 超时保护、非阻塞转换锁（`materials/_sync/convert.lock`，冲突退出码 `2`）、写回清单前加 `sync_lock` 重读，以及页数/可见幻灯片数/非空白抽检与 3 次失败停止重试。
   - `scripts/nightly-sync.sh`：夜间无界面串联脚本（同步或转换遇锁冲突退出码 `2` 时立即中止）。
 - **适配器（官方参考实现或学习者自写）**：
-  - 随仓附带标准 Canvas LMS REST 参考适配器：`scripts/adapters/canvas_rest.py`（当前仅通过合成离线夹具测试，尚未在真实 Canvas 平台验证）。
+  - 随仓附带标准 Canvas LMS REST 参考适配器：`scripts/adapters/canvas_rest.py`（单元测试用合成离线夹具；另在作者所在学校的 Canvas 上做过只读实测，范围见第三节）。
   - 学习者自写的本校适配器放在实例目录 `config/adapters/<school>.py`（不限语言，任何可执行程序均可），合并上游模板更新时零冲突。
 
 ---
 
 ## 三、开箱配置：Canvas REST 参考适配器
 
-> **当前验证状态**：`scripts/adapters/canvas_rest.py` 目前**仅通过合成离线夹具与单元测试验证，尚未在真实 Canvas 平台上实测**。首次接入本校 Canvas 前，请务必按第六节在自己终端先执行干跑与单课冒烟验证。
+> **当前验证状态**：`scripts/adapters/canvas_rest.py` 除合成离线夹具与单元测试外，2026-12-02 在作者所在学校的 Canvas 上用学生个人令牌做过一次只读实测：课程与学期识别、干跑、单课同步并下载 3 份 PDF、作业截止拉取、总览与开场面板均正常，落盘的清单与截止文件里没有令牌或带签名链接。**只验证了这一所学校的一个学期**，未覆盖加锁文件、超大文件、Office 转 PDF 与夜间定时运行；其他学校的权限设置、目录结构和下载域名可能不同，首次接入本校 Canvas 前请务必按第六节在自己终端先执行干跑与单课冒烟验证。
 
 如果你的学校使用标准 Canvas LMS（且允许学生生成 Personal Access Token）：
 

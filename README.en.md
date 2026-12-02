@@ -10,7 +10,7 @@ I have always been a fairly lazy person who hates formalism. To me, you should s
 
 For me, whether I have truly learned something is decided by something inside. Once it crosses the threshold, you can feel with real confidence that you have got it.
 
-What this system does is help you tell whether you have actually crossed that threshold: following along smoothly does not count—working it out on your own later without notes or hints does. Lectures and practice sessions stay separate, and where each course stands or gets stuck is tracked in local files; if what you want to learn has no existing course, you can ask the agent to check real sources and draft an outline for your approval first. If you are in school, you can also connect your university LMS to sync course files to PDF and pull assignment deadlines into the panel (the bundled Canvas reference adapter has so far only been tested against synthetic fixtures, not a live instance).
+What this system does is help you tell whether you have actually crossed that threshold: following along smoothly does not count—working it out on your own later without notes or hints does. Lectures and practice sessions stay separate, and where each course stands or gets stuck is tracked in local files; if what you want to learn has no existing course, you can ask the agent to check real sources and draft an outline for your approval first. If you are in school, you can also connect your university LMS to sync course files to PDF and pull assignment deadlines into the panel (the bundled Canvas reference adapter has only been tried on the author's own university Canvas; other schools are untested).
 
 ## Getting Started
 

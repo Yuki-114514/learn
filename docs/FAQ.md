@@ -44,7 +44,7 @@
 ### Q4：不接学校平台能用吗？学校平台同步和 Office 转 PDF 实测到什么程度？
 
 - **零 API 纯手动路径**：完全可用，且已全量离线单测。本地 PDF/讲义用 `scripts/materials.py add/want` 管理，作业截止用 `scripts/deadlines.py add/done/render --write` 存在可入私有 git 的 `config/deadlines.manual.json`；不配置截止时开场面板自动隐藏截止块。
-- **高校平台同步（[ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)）**：随仓附带标准 Canvas REST 参考适配器（`scripts/adapters/canvas_rest.py`）。需如实说明：该参考适配器目前**仅用合成离线夹具与单元测试验证，尚未在真实 Canvas 平台实测**；接入真实平台前请按 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md) 第六节在自己终端跑冒烟测试。
+- **高校平台同步（[ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md)）**：随仓附带标准 Canvas REST 参考适配器（`scripts/adapters/canvas_rest.py`）。需如实说明：该参考适配器除单元测试外，只在作者所在学校的一个 Canvas 实例上实测过（只读同步、单课下载、截止拉取），**其他学校未验证**；接入真实平台前请按 [ADAPTER-GUIDE.md](./ADAPTER-GUIDE.md) 第六节在自己终端跑冒烟测试。
 - **Office 转 PDF（`scripts/convert_materials.py`）**：`macos-office` 需本机安装 Microsoft Office；`libreoffice` 后端**目前仅通过模拟单测验证**，且导出含 SmartArt 的 PPTX 可能错位，使用后建议抽查关键页。
 
 ### Q5：因为考试周或工作暂停了几周，回来怎么恢复而不被逾期压垮？
